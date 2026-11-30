@@ -23,10 +23,10 @@ router.post(
   mastersController.createParty
 );
 
-// Curation/updating by office
+// Curation/updating by office or weighbridge operator
 router.put(
   '/parties/:id',
-  requireBranchRole(['billingAdmin', 'owner']),
+  requireBranchRole(['staffAdmin', 'billingAdmin', 'owner']),
   mastersController.updateParty
 );
 
@@ -61,10 +61,10 @@ router.post(
   mastersController.createVehicle
 );
 
-// Curation/updating by office
+// Curation/updating by office or weighbridge operator
 router.put(
   '/vehicles/:id',
-  requireBranchRole(['billingAdmin', 'owner']),
+  requireBranchRole(['staffAdmin', 'billingAdmin', 'owner']),
   mastersController.updateVehicle
 );
 
@@ -99,10 +99,10 @@ router.post(
   mastersController.createFishType
 );
 
-// Curation/updating by office
+// Curation/updating by office or weighbridge operator
 router.put(
   '/fish-types/:id',
-  requireBranchRole(['billingAdmin', 'owner']),
+  requireBranchRole(['staffAdmin', 'billingAdmin', 'owner']),
   mastersController.updateFishType
 );
 

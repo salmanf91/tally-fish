@@ -132,6 +132,31 @@ async function runTests() {
     const sardineFish = fishRes.body.data.find((f) => f.name === 'SARDINE');
     assert(!!chambanFish && !!sardineFish, 'Master fish types accessible to branch');
 
+    // Staff editing Party, Vehicle, Fish
+    const updatedPartyRes = await request(
+      'PUT',
+      `/masters/parties/${partyId}`,
+      { name: `EDITED-PARTY-${Date.now()}` },
+      { Authorization: `Bearer ${staffToken}`, 'X-Branch-ID': branchId }
+    );
+    assert(updatedPartyRes.status === 200, 'Staff can edit party name');
+
+    const updatedVehRes = await request(
+      'PUT',
+      `/masters/vehicles/${vehicleId}`,
+      { vehicle_no: `KA-19-EDIT-${Math.floor(Math.random() * 9000 + 1000)}` },
+      { Authorization: `Bearer ${staffToken}`, 'X-Branch-ID': branchId }
+    );
+    assert(updatedVehRes.status === 200, 'Staff can edit vehicle no');
+
+    const updatedFishRes = await request(
+      'PUT',
+      `/masters/fish-types/${chambanFish.id}`,
+      { name: 'CHAMBAN' },
+      { Authorization: `Bearer ${staffToken}`, 'X-Branch-ID': branchId }
+    );
+    assert(updatedFishRes.status === 200, 'Staff can edit fish species name');
+
     // 5. Entry Creation: Net Weight Calculation & Box Mixes
     console.log('\n--- Test Group: Entry Creation & Net Weight Engine ---');
     // Formula: Net = Loaded (1500) - Empty (400) - Ice (100) = 1000 kg
@@ -159,6 +184,27 @@ async function runTests() {
     assert(Number(entry.net_kg) === 1000.00, `Net Weight computation: ${entry.net_kg} == 1000.00 (1500 - 400 - 100)`);
     assert(entry.status === 'RATE_PENDING', 'Initial entry status is RATE_PENDING');
     assert(entry.daily_sl_no >= 1, `Isolated daily serial allocated: #${entry.daily_sl_no}`);
+
+    // Test Manual Slip Number Support
+    const manualSlipNo = 8000 + Math.floor(Math.random() * 1000);
+    const manualSlipPayload = {
+      ...entryPayload,
+      daily_sl_no: manualSlipNo,
+    };
+    const manualSlipRes = await request('POST', '/entries', manualSlipPayload, {
+      Authorization: `Bearer ${staffToken}`,
+      'X-Branch-ID': branchId,
+    });
+    assert(manualSlipRes.status === 201, 'Entry creation with manual slip number success');
+    assert(manualSlipRes.body.data.daily_sl_no === manualSlipNo, `Manual slip number correctly allocated: #${manualSlipNo}`);
+    if (manualSlipRes.body.data?.id) createdTestEntryIds.push(manualSlipRes.body.data.id);
+
+    // Duplicate manual slip number rejection
+    const duplicateSlipRes = await request('POST', '/entries', manualSlipPayload, {
+      Authorization: `Bearer ${staffToken}`,
+      'X-Branch-ID': branchId,
+    });
+    assert(duplicateSlipRes.status === 409, 'Duplicate manual slip number correctly rejected with 409 conflict');
 
     // 6. Rate Fixing & Server-Side Locking by billingAdmin
     console.log('\n--- Test Group: Rate Fixing & Locking by billingAdmin ---');

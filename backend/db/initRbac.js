@@ -39,6 +39,8 @@ const SYSTEM_ROLES = [
       'slips:create',
       'slips:edit_open',
       'slips:delete_open',
+      'masters:view',
+      'masters:manage',
     ],
   },
 ];

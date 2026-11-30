@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import {
   Scale,
@@ -11,6 +11,8 @@ import {
   ArrowRight,
   ArrowLeft,
   AlertTriangle,
+  Edit2,
+  X,
 } from 'lucide-react';
 import { useBranch } from '../context/BranchContext';
 import SearchableSelect from '../components/common/SearchableSelect';
@@ -19,6 +21,9 @@ import {
   useVehicles,
   useFishTypes,
   useCreateQuickFishType,
+  useUpdateParty,
+  useUpdateVehicle,
+  useUpdateFishType,
 } from '../hooks/useMasters';
 import { api } from '../services/api';
 import { saveOfflineEntry, removeOfflineEntry } from '../services/db';
@@ -42,6 +47,11 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
 
   // Quick-save fish mutation when added via "Other..."
   const createFishTypeMutation = useCreateQuickFishType(activeBranchId);
+
+  // Operator curation mutations for Vendor, Vehicle, Fish
+  const updatePartyMutation = useUpdateParty(activeBranchId);
+  const updateVehicleMutation = useUpdateVehicle(activeBranchId);
+  const updateFishTypeMutation = useUpdateFishType(activeBranchId);
 
   // Fetch entries to calculate the top 5 most popular parties, fish species, and vehicles from real DB records
   const { data: entriesList = [] } = useQuery({
@@ -227,6 +237,20 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
     return `SL-${String(nextDailySlNo).padStart(3, '0')}`;
   }, [editEntry, nextDailySlNo]);
 
+  // Manual slip number state (initialized from editEntry or next calculated serial)
+  const [slipNo, setSlipNo] = useState(() => {
+    if (editEntry?.daily_sl_no) return String(editEntry.daily_sl_no);
+    if (editEntry?.slip_no) return String(editEntry.slip_no).replace(/^SL-0*/i, '');
+    return '';
+  });
+
+  // Sync slipNo with next calculated serial if creating new entry and not yet manually entered
+  useEffect(() => {
+    if (!editEntry && !slipNo && nextDailySlNo) {
+      setSlipNo(String(nextDailySlNo));
+    }
+  }, [nextDailySlNo, editEntry, slipNo]);
+
   // Step 2 State: Vehicle & Weights
   const [vehicleNo, setVehicleNo] = useState(() => editEntry?.vehicle_no || '');
   const [grossLoaded, setGrossLoaded] = useState(() => String(editEntry?.gross_loaded_kg || ''));
@@ -239,6 +263,146 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
       ? String(editEntry.ice_water_kg)
       : ''
   );
+
+  // Modals for operator editing Party, Vehicle, Fish
+  const [editingPartyModal, setEditingPartyModal] = useState(false);
+  const [editPartyNameInput, setEditPartyNameInput] = useState('');
+  const [editPartyPhoneInput, setEditPartyPhoneInput] = useState('');
+
+  const [editingVehicleModal, setEditingVehicleModal] = useState(false);
+  const [editVehicleNoInput, setEditVehicleNoInput] = useState('');
+  const [editVehicleNotesInput, setEditVehicleNotesInput] = useState('');
+
+  const [editingFishModal, setEditingFishModal] = useState(false);
+  const [editFishTarget, setEditFishTarget] = useState(null); // { lineIdx, partIdx, fishId, originalName }
+  const [editFishNameInput, setEditFishNameInput] = useState('');
+  const [modalFeedback, setModalFeedback] = useState('');
+  const [modalSaving, setModalSaving] = useState(false);
+
+  // Handlers for Operator Editing
+  const handleOpenEditParty = () => {
+    const matched = partiesList.find(
+      (p) => p.name.trim().toUpperCase() === partySearch.trim().toUpperCase()
+    );
+    setEditPartyNameInput(partySearch.trim());
+    setEditPartyPhoneInput(matched?.phone || '');
+    setModalFeedback('');
+    setEditingPartyModal(true);
+  };
+
+  const handleSaveEditParty = async (e) => {
+    e.preventDefault();
+    const newName = editPartyNameInput.trim();
+    if (!newName) return;
+    setModalSaving(true);
+    setModalFeedback('');
+    try {
+      const matched = partiesList.find(
+        (p) => p.name.trim().toUpperCase() === partySearch.trim().toUpperCase()
+      );
+      if (matched?.id) {
+        await updatePartyMutation.mutateAsync({
+          id: matched.id,
+          name: newName,
+          phone: editPartyPhoneInput.trim() || null,
+        });
+        setSelectedParty({ id: matched.id, name: newName });
+      }
+      setPartySearch(newName);
+      await queryClient.invalidateQueries({ queryKey: ['masters', 'parties', activeBranchId] });
+      setEditingPartyModal(false);
+    } catch (err) {
+      setModalFeedback(err.message || 'Failed to update vendor');
+    } finally {
+      setModalSaving(false);
+    }
+  };
+
+  const handleOpenEditVehicle = () => {
+    const matched = vehiclesList.find(
+      (v) => v.vehicle_no.trim().toUpperCase() === vehicleNo.trim().toUpperCase()
+    );
+    setEditVehicleNoInput(vehicleNo.trim().toUpperCase());
+    setEditVehicleNotesInput(matched?.notes || matched?.driver_name || '');
+    setModalFeedback('');
+    setEditingVehicleModal(true);
+  };
+
+  const handleSaveEditVehicle = async (e) => {
+    e.preventDefault();
+    const newVehNo = editVehicleNoInput.trim().toUpperCase();
+    if (!newVehNo) return;
+    setModalSaving(true);
+    setModalFeedback('');
+    try {
+      const matched = vehiclesList.find(
+        (v) => v.vehicle_no.trim().toUpperCase() === vehicleNo.trim().toUpperCase()
+      );
+      if (matched?.id) {
+        await updateVehicleMutation.mutateAsync({
+          id: matched.id,
+          vehicle_no: newVehNo,
+          notes: editVehicleNotesInput.trim() || null,
+        });
+      }
+      setVehicleNo(newVehNo);
+      await queryClient.invalidateQueries({ queryKey: ['masters', 'vehicles', activeBranchId] });
+      setEditingVehicleModal(false);
+    } catch (err) {
+      setModalFeedback(err.message || 'Failed to update vehicle');
+    } finally {
+      setModalSaving(false);
+    }
+  };
+
+  const handleOpenEditFish = (lineIdx, partIdx, currentFishName) => {
+    const matched = fishTypesList.find(
+      (f) => f.name.trim().toUpperCase() === currentFishName.trim().toUpperCase()
+    );
+    setEditFishTarget({
+      lineIdx,
+      partIdx,
+      fishId: matched?.id || null,
+      originalName: currentFishName,
+    });
+    setEditFishNameInput(currentFishName.trim().toUpperCase());
+    setModalFeedback('');
+    setEditingFishModal(true);
+  };
+
+  const handleSaveEditFish = async (e) => {
+    e.preventDefault();
+    const newFishName = editFishNameInput.trim().toUpperCase();
+    if (!newFishName || !editFishTarget) return;
+    setModalSaving(true);
+    setModalFeedback('');
+    try {
+      if (editFishTarget.fishId) {
+        await updateFishTypeMutation.mutateAsync({
+          id: editFishTarget.fishId,
+          name: newFishName,
+        });
+      }
+      setLines((prev) =>
+        prev.map((line, lIdx) => {
+          if (lIdx !== editFishTarget.lineIdx) return line;
+          return {
+            ...line,
+            parts: line.parts.map((part, pIdx) => {
+              if (pIdx !== editFishTarget.partIdx) return part;
+              return { ...part, fish: newFishName };
+            }),
+          };
+        })
+      );
+      await queryClient.invalidateQueries({ queryKey: ['masters', 'fish_types', activeBranchId] });
+      setEditingFishModal(false);
+    } catch (err) {
+      setModalFeedback(err.message || 'Failed to update fish species');
+    } finally {
+      setModalSaving(false);
+    }
+  };
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -376,7 +540,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
 
   // Step 1 Validation
   const canProceedToWeights = useMemo(() => {
-    if (!partySearch.trim() || !partyExists) return false;
+    if (!partySearch.trim()) return false;
     if (lines.length === 0) return false;
     return lines.every((l) => {
       const bCount = parseInt(l.boxes, 10);
@@ -386,20 +550,16 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
       const totalPct = l.parts.reduce((sum, p) => sum + (parseFloat(p.pct) || 0), 0);
       return Math.abs(totalPct - 100) < 0.01;
     });
-  }, [partySearch, partyExists, lines]);
+  }, [partySearch, lines]);
 
   // Submit Weighbridge Entry
   const handleSaveAndSend = async () => {
-    if (!partyExists) {
-      setErrorMessage(`Vendor "${partySearch.trim()}" does not exist in master data. Billing staff must add this vendor first.`);
+    if (!partySearch.trim()) {
+      setErrorMessage('Vendor / Party name is required');
       return;
     }
     if (!vehicleNo.trim()) {
       setErrorMessage('Vehicle number is required');
-      return;
-    }
-    if (!vehicleExists) {
-      setErrorMessage(`Vehicle "${vehicleNo.trim()}" does not exist in master records. Billing staff must register this vehicle first.`);
       return;
     }
     if (!weightsValid) {
@@ -425,11 +585,13 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
       });
     });
 
+    const finalDailySlNo = parseInt(slipNo, 10) || nextDailySlNo;
     const payload = {
       entry_date: entryDate,
       party_name: partySearch.trim(),
       vehicle_no: vehicleNo.trim().toUpperCase(),
-      slip_no: autoSlipNo,
+      daily_sl_no: finalDailySlNo,
+      slip_no: `SL-${String(finalDailySlNo).padStart(3, '0')}`,
       gross_loaded_kg: loadedVal,
       empty_tare_kg: emptyVal,
       ice_water_kg: iceVal,
@@ -529,24 +691,58 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
           </div>
         </div>
 
-        {/* Date Selector */}
-        <div className="light-card p-4 rounded-2xl">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
-            Date
-          </label>
-          <input
-            type="date"
-            value={entryDate}
-            onChange={(e) => setEntryDate(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
-          />
+        {/* Date Selector & Manual Slip Number */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="light-card p-4 rounded-2xl">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+              Date
+            </label>
+            <input
+              type="date"
+              value={entryDate}
+              onChange={(e) => setEntryDate(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
+            />
+          </div>
+          <div className="light-card p-4 rounded-2xl">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Slip No <span className="text-amber-700 normal-case font-semibold">(Manual)</span>
+              </label>
+              <span className="text-[10px] text-slate-400 font-mono">Suggested #{nextDailySlNo}</span>
+            </div>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={8}
+              value={slipNo}
+              onChange={(e) => setSlipNo(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder={String(nextDailySlNo)}
+              className="w-full bg-white border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-slate-900 shadow-2xs"
+            />
+          </div>
         </div>
 
         {/* Party / Vendor Select Search Dropdown */}
         <div className="light-card p-4 rounded-2xl space-y-2.5">
+          <div className="flex items-center justify-between">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Party / Vendor <span className="text-rose-500">*</span>
+            </label>
+            {partySearch.trim() && (
+              <button
+                type="button"
+                onClick={handleOpenEditParty}
+                className="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold flex items-center gap-1 shadow-2xs transition-colors shrink-0"
+                title="Edit vendor name"
+              >
+                <Edit2 className="w-3.5 h-3.5 text-amber-700" />
+                <span>Edit Vendor</span>
+              </button>
+            )}
+          </div>
           <SearchableSelect
-            label="Party / Vendor"
-            required
             value={partySearch}
             onChange={(val) => setPartySearch(val)}
             options={partiesList.map((p) => ({
@@ -554,13 +750,13 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               label: p.name,
               subtext: p.code ? `Code: ${p.code}` : undefined,
             }))}
-            placeholder="Search or select vendor / client..."
-            error={
-              partySearch.trim() && !partyExists
-                ? `Vendor "${partySearch.trim()}" does not exist in master data. Billing staff must add this vendor first.`
-                : null
-            }
+            placeholder="Search or enter vendor name..."
           />
+          {partySearch.trim() && !partyExists && (
+            <p className="text-[11px] text-amber-700 font-medium">
+              Note: "{partySearch.trim()}" is a new vendor and will be auto-saved into records upon submission.
+            </p>
+          )}
 
           {/* Popular Client / Vendor Chips strictly from DB */}
           {popularParties.length > 0 && (
@@ -623,9 +819,19 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 <div key={li} className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   {line.parts.map((part, pi) => (
                     <div key={pi} className="flex items-center gap-1.5 sm:gap-2">
-                      <span className="flex-1 min-w-[70px] text-xs font-bold text-slate-900 truncate">
-                        {part.fish}
-                      </span>
+                      <div className="flex items-center gap-1 flex-1 min-w-[70px]">
+                        <span className="text-xs font-bold text-slate-900 truncate">
+                          {part.fish}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditFish(li, pi, part.fish)}
+                          className="p-1 text-slate-400 hover:text-amber-600 rounded transition-colors shrink-0"
+                          title="Edit fish species name"
+                        >
+                          <Edit2 className="w-3 h-3 text-slate-400 hover:text-amber-600" />
+                        </button>
+                      </div>
 
                       {/* Boxes count (only first part displays box count) */}
                       {pi === 0 ? (
@@ -841,10 +1047,8 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
               {!partySearch.trim()
-                ? 'Please select a registered party / vendor.'
-                : !partyExists
-                  ? `Vendor "${partySearch.trim()}" is not in database. Billing staff must add this vendor first.`
-                  : lines.some((l) => !(parseInt(l.boxes, 10) > 0))
+                ? 'Please enter or select a vendor / client name.'
+                : lines.some((l) => !(parseInt(l.boxes, 10) > 0))
                     ? 'Please enter the number of boxes.'
                     : lines.some((l) => {
                       const total = l.parts.reduce((s, p) => s + (parseFloat(p.pct) || 0), 0);
@@ -909,30 +1113,47 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
       {/* Slip No & Vehicle No Input */}
       <div className="light-card p-4 rounded-2xl space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Incrementally Auto-Generated Slip No */}
+          {/* Manual Slip No Input */}
           <div>
-            <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
-              Slip No (Auto-generated)
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[10px] font-bold text-slate-500 uppercase">
+                Slip No <span className="text-amber-700 normal-case font-semibold">(Manual)</span>
+              </label>
+              <span className="text-[9px] text-slate-400 font-mono">Suggested #{nextDailySlNo}</span>
+            </div>
             <div className="relative">
               <input
                 type="text"
-                readOnly
-                disabled
-                value={autoSlipNo}
-                className="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono font-bold text-slate-700 cursor-not-allowed select-none"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={8}
+                value={slipNo}
+                onChange={(e) => setSlipNo(e.target.value.replace(/[^0-9]/g, ''))}
+                placeholder={String(nextDailySlNo)}
+                className="w-full bg-white border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-xl px-3 py-2 text-sm font-mono font-bold text-slate-900 shadow-2xs"
               />
-              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                Auto
-              </span>
             </div>
           </div>
 
           {/* Vehicle No Select Search Dropdown */}
           <div className="sm:col-span-2">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[10px] font-bold text-slate-500 uppercase">
+                Vehicle No <span className="text-rose-500">*</span>
+              </label>
+              {vehicleNo.trim() && (
+                <button
+                  type="button"
+                  onClick={handleOpenEditVehicle}
+                  className="px-2 py-0.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold flex items-center gap-1 shadow-2xs transition-colors shrink-0"
+                  title="Edit vehicle number"
+                >
+                  <Edit2 className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Edit Vehicle</span>
+                </button>
+              )}
+            </div>
             <SearchableSelect
-              label="Vehicle No"
-              required
               value={vehicleNo}
               onChange={(val) => setVehicleNo(val)}
               options={vehiclesList.map((v) => ({
@@ -940,13 +1161,13 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 label: v.vehicle_no,
                 subtext: v.driver_name ? `Driver: ${v.driver_name}` : undefined,
               }))}
-              placeholder="Search or select vehicle..."
-              error={
-                vehicleNo.trim() && !vehicleExists
-                  ? `Vehicle "${vehicleNo.trim()}" does not exist in master records. Billing staff must register this vehicle first.`
-                  : null
-              }
+              placeholder="Search or enter vehicle no..."
             />
+            {vehicleNo.trim() && !vehicleExists && (
+              <p className="text-[11px] text-amber-700 font-medium mt-1">
+                Note: "{vehicleNo.trim().toUpperCase()}" will be auto-saved into vehicle records upon submission.
+              </p>
+            )}
 
             {/* Popular Vehicles strictly from DB */}
             {popularVehicles.length > 0 && (
@@ -1098,7 +1319,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
         <button
           type="button"
           onClick={handleSaveAndSend}
-          disabled={submitting || !weightsValid || !vehicleNo.trim() || !vehicleExists || !partyExists}
+          disabled={submitting || !weightsValid || !vehicleNo.trim() || !partySearch.trim()}
           className="touch-key flex-1 py-4 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-40"
         >
           <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
@@ -1142,6 +1363,206 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 {submitting ? 'Deleting...' : 'Yes, Delete Slip'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Party Modal */}
+      {editingPartyModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Users className="w-4 h-4 text-amber-600" />
+                <span>Edit Vendor / Party Name</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingPartyModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {modalFeedback && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                {modalFeedback}
+              </div>
+            )}
+            <form onSubmit={handleSaveEditParty} className="space-y-3">
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                  Vendor Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={editPartyNameInput}
+                  onChange={(e) => setEditPartyNameInput(e.target.value)}
+                  placeholder="e.g. Cochin Fisheries"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                  Phone (Optional)
+                </label>
+                <input
+                  type="tel"
+                  maxLength={20}
+                  value={editPartyPhoneInput}
+                  onChange={(e) => setEditPartyPhoneInput(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="flex gap-2 justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPartyModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSaving || !editPartyNameInput.trim()}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {modalSaving ? 'Saving...' : 'Save Vendor'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Vehicle Modal */}
+      {editingVehicleModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Truck className="w-4 h-4 text-amber-600" />
+                <span>Edit Vehicle Number</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingVehicleModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {modalFeedback && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                {modalFeedback}
+              </div>
+            )}
+            <form onSubmit={handleSaveEditVehicle} className="space-y-3">
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                  Vehicle No *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={50}
+                  value={editVehicleNoInput}
+                  onChange={(e) => setEditVehicleNoInput(e.target.value.toUpperCase())}
+                  placeholder="e.g. KL-07-AB-1234"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-mono font-bold text-slate-800 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                  Driver / Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={editVehicleNotesInput}
+                  onChange={(e) => setEditVehicleNotesInput(e.target.value)}
+                  placeholder="e.g. Driver Ramesh"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="flex gap-2 justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingVehicleModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSaving || !editVehicleNoInput.trim()}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {modalSaving ? 'Saving...' : 'Save Vehicle'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Fish Species Modal */}
+      {editingFishModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <Fish className="w-4 h-4 text-amber-600" />
+                <span>Edit Fish Species Name</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingFishModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {modalFeedback && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                {modalFeedback}
+              </div>
+            )}
+            <form onSubmit={handleSaveEditFish} className="space-y-3">
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">
+                  Fish Species Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={editFishNameInput}
+                  onChange={(e) => setEditFishNameInput(e.target.value.toUpperCase())}
+                  placeholder="e.g. YELLOWFIN TUNA"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-slate-800 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="flex gap-2 justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingFishModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={modalSaving || !editFishNameInput.trim()}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-sm flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {modalSaving ? 'Saving...' : 'Save Fish'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

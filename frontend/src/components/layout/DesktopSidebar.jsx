@@ -122,7 +122,7 @@ export default function DesktopSidebar({ activeTab, onSelectTab, isOnline = true
       label: 'Masters',
       icon: Users,
       permission: 'masters:view',
-      roles: ['billingAdmin'],
+      roles: ['billingAdmin', 'staffAdmin'],
       hideForOwner: true,
     },
 
