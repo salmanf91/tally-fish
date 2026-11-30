@@ -85,9 +85,9 @@ function parseCSV(text) {
 }
 
 export default function MastersView() {
-  const { activeBranchId, activeBranch } = useBranch();
-  const { isOwner, isBillingAdmin } = useAuth();
-  const canCurate = isBillingAdmin(activeBranchId) || isOwner;
+  const { activeBranchId, activeBranch, hasPermission } = useBranch();
+  const { isOwner, isBillingAdmin, isStaffAdmin } = useAuth();
+  const canCurate = isBillingAdmin(activeBranchId) || isOwner || isStaffAdmin(activeBranchId) || (hasPermission && hasPermission('masters:manage'));
 
   const [activeTab, setActiveTab] = useState('parties'); // 'parties' | 'vehicles' | 'fish'
   const [searchTerm, setSearchTerm] = useState('');

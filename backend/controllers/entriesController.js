@@ -94,9 +94,15 @@ async function createEntry(req, res, next) {
           resolvedPartyId = partyLookup.rows[0].id;
           resolvedPartyName = partyLookup.rows[0].name;
         } else {
-          const err = new Error(`Party "${resolvedPartyName}" does not exist in master records. Billing staff must add this vendor first.`);
-          err.status = 400;
-          throw err;
+          // Auto-create party on the fly so weighbridge intake is never blocked
+          const newParty = await client.query(
+            `INSERT INTO parties (id, branch_id, name, is_active)
+             VALUES (gen_random_uuid(), $1, $2, true)
+             RETURNING id, name`,
+            [branchId, resolvedPartyName]
+          );
+          resolvedPartyId = newParty.rows[0].id;
+          resolvedPartyName = newParty.rows[0].name;
         }
       } else {
         const err = new Error('Either party_id or party_name must be provided');
@@ -128,9 +134,15 @@ async function createEntry(req, res, next) {
           resolvedVehicleId = vehicleLookup.rows[0].id;
           resolvedVehicleNo = vehicleLookup.rows[0].vehicle_no;
         } else {
-          const err = new Error(`Vehicle "${resolvedVehicleNo}" does not exist in master records. Billing staff must register this vehicle first.`);
-          err.status = 400;
-          throw err;
+          // Auto-create vehicle on the fly so weighbridge intake is never blocked
+          const newVeh = await client.query(
+            `INSERT INTO vehicles (id, branch_id, vehicle_no, is_active)
+             VALUES (gen_random_uuid(), $1, $2, true)
+             RETURNING id, vehicle_no`,
+            [branchId, resolvedVehicleNo]
+          );
+          resolvedVehicleId = newVeh.rows[0].id;
+          resolvedVehicleNo = newVeh.rows[0].vehicle_no;
         }
       } else {
         const err = new Error('Either vehicle_id or vehicle_no must be provided');
@@ -200,16 +212,40 @@ async function createEntry(req, res, next) {
         });
       }
 
-      // 4. Determine next atomic serial number across branch (incremental regardless of day)
-      const serialRes = await client.query(
-        `
-        SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
-        FROM entries
-        WHERE branch_id = $1
-        `,
-        [branchId]
-      );
-      const dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+      // 4. Determine serial number (supports manual slip number with atomic incremental fallback)
+      let dailySlNo;
+      const manualSlipInput = req.body.daily_sl_no !== undefined && req.body.daily_sl_no !== null && req.body.daily_sl_no !== ''
+        ? req.body.daily_sl_no
+        : req.body.slip_no;
+
+      if (manualSlipInput !== undefined && manualSlipInput !== null && manualSlipInput !== '') {
+        const parsed = parseInt(String(manualSlipInput).replace(/\D+/g, ''), 10);
+        if (!isNaN(parsed) && parsed > 0) {
+          dailySlNo = parsed;
+          // Check for duplicate slip number in this branch
+          const existingCheck = await client.query(
+            'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2',
+            [branchId, dailySlNo]
+          );
+          if (existingCheck.rows.length > 0) {
+            const err = new Error(`Slip #${dailySlNo} already exists in this branch. Please enter a different slip number.`);
+            err.status = 409;
+            throw err;
+          }
+        }
+      }
+
+      if (!dailySlNo) {
+        const serialRes = await client.query(
+          `
+          SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
+          FROM entries
+          WHERE branch_id = $1
+          `,
+          [branchId]
+        );
+        dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+      }
 
       // Generate narrative remarks if not supplied
       const computedRemarks =
@@ -547,7 +583,30 @@ async function updateEntry(req, res, next) {
     }
 
     const updatedResult = await db.withTransaction(async (client) => {
-      let resolvedPartyName = party_name || currentEntry.party_name;
+      // 1. Resolve Slip Number (manual update support)
+      let resolvedDailySlNo = currentEntry.daily_sl_no;
+      const updateSlipInput = req.body.daily_sl_no !== undefined && req.body.daily_sl_no !== null && req.body.daily_sl_no !== ''
+        ? req.body.daily_sl_no
+        : req.body.slip_no;
+
+      if (updateSlipInput !== undefined && updateSlipInput !== null && updateSlipInput !== '') {
+        const parsed = parseInt(String(updateSlipInput).replace(/\D+/g, ''), 10);
+        if (!isNaN(parsed) && parsed > 0 && parsed !== currentEntry.daily_sl_no) {
+          const duplicateCheck = await client.query(
+            'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2 AND id != $3',
+            [currentEntry.branch_id, parsed, id]
+          );
+          if (duplicateCheck.rows.length > 0) {
+            const err = new Error(`Slip #${parsed} already exists in this branch. Please choose another slip number.`);
+            err.status = 409;
+            throw err;
+          }
+          resolvedDailySlNo = parsed;
+        }
+      }
+
+      // 2. Resolve Party (supports editing party name on the fly)
+      let resolvedPartyName = party_name ? party_name.trim() : currentEntry.party_name;
       let resolvedPartyId = party_id !== undefined ? party_id : currentEntry.party_id;
 
       if (party_id && party_id !== currentEntry.party_id) {
@@ -555,9 +614,29 @@ async function updateEntry(req, res, next) {
         if (partyCheck.rows.length > 0) {
           resolvedPartyName = partyCheck.rows[0].name;
         }
+      } else if (party_name && party_name.trim() !== currentEntry.party_name) {
+        resolvedPartyName = party_name.trim();
+        const pLookup = await client.query(
+          'SELECT id, name FROM parties WHERE LOWER(name) = LOWER($1) AND (branch_id = $2 OR branch_id IS NULL) LIMIT 1',
+          [resolvedPartyName, currentEntry.branch_id]
+        );
+        if (pLookup.rows.length > 0) {
+          resolvedPartyId = pLookup.rows[0].id;
+          resolvedPartyName = pLookup.rows[0].name;
+        } else {
+          const newParty = await client.query(
+            `INSERT INTO parties (id, branch_id, name, is_active)
+             VALUES (gen_random_uuid(), $1, $2, true)
+             RETURNING id, name`,
+            [currentEntry.branch_id, resolvedPartyName]
+          );
+          resolvedPartyId = newParty.rows[0].id;
+          resolvedPartyName = newParty.rows[0].name;
+        }
       }
 
-      let resolvedVehicleNo = vehicle_no || currentEntry.vehicle_no;
+      // 3. Resolve Vehicle (supports editing vehicle number on the fly)
+      let resolvedVehicleNo = vehicle_no ? vehicle_no.trim().toUpperCase() : currentEntry.vehicle_no;
       let resolvedVehicleId = vehicle_id !== undefined ? vehicle_id : currentEntry.vehicle_id;
 
       if (vehicle_id && vehicle_id !== currentEntry.vehicle_id) {
@@ -565,28 +644,49 @@ async function updateEntry(req, res, next) {
         if (vehCheck.rows.length > 0) {
           resolvedVehicleNo = vehCheck.rows[0].vehicle_no;
         }
+      } else if (vehicle_no && vehicle_no.trim().toUpperCase() !== currentEntry.vehicle_no) {
+        resolvedVehicleNo = vehicle_no.trim().toUpperCase();
+        const vLookup = await client.query(
+          'SELECT id, vehicle_no FROM vehicles WHERE LOWER(vehicle_no) = LOWER($1) AND (branch_id = $2 OR branch_id IS NULL) LIMIT 1',
+          [resolvedVehicleNo, currentEntry.branch_id]
+        );
+        if (vLookup.rows.length > 0) {
+          resolvedVehicleId = vLookup.rows[0].id;
+          resolvedVehicleNo = vLookup.rows[0].vehicle_no;
+        } else {
+          const newVeh = await client.query(
+            `INSERT INTO vehicles (id, branch_id, vehicle_no, is_active)
+             VALUES (gen_random_uuid(), $1, $2, true)
+             RETURNING id, vehicle_no`,
+            [currentEntry.branch_id, resolvedVehicleNo]
+          );
+          resolvedVehicleId = newVeh.rows[0].id;
+          resolvedVehicleNo = newVeh.rows[0].vehicle_no;
+        }
       }
 
       const updateSql = `
         UPDATE entries
         SET
-          party_id = $1,
-          party_name = $2,
-          vehicle_id = $3,
-          vehicle_no = $4,
-          gross_loaded_kg = $5,
-          empty_tare_kg = $6,
-          ice_water_kg = $7,
-          net_kg = $8,
-          c_value = COALESCE($9, c_value),
-          remarks = COALESCE($10, remarks),
-          status = COALESCE($11, status),
-          updated_by = $12,
+          daily_sl_no = $1,
+          party_id = $2,
+          party_name = $3,
+          vehicle_id = $4,
+          vehicle_no = $5,
+          gross_loaded_kg = $6,
+          empty_tare_kg = $7,
+          ice_water_kg = $8,
+          net_kg = $9,
+          c_value = COALESCE($10, c_value),
+          remarks = COALESCE($11, remarks),
+          status = COALESCE($12, status),
+          updated_by = $13,
           updated_at = CURRENT_TIMESTAMP
-        WHERE id = $13
+        WHERE id = $14
         RETURNING *;
       `;
       const updateRes = await client.query(updateSql, [
+        resolvedDailySlNo,
         resolvedPartyId,
         resolvedPartyName,
         resolvedVehicleId,
@@ -615,6 +715,31 @@ async function updateEntry(req, res, next) {
         await client.query('DELETE FROM entry_boxes WHERE entry_id = $1', [id]);
 
         for (const box of boxes) {
+          let fId = box.fish_type_id || null;
+          let fName = box.fish_name ? box.fish_name.trim().toUpperCase() : 'FISH';
+          if (!fId && fName) {
+            const fCheck = await client.query(
+              'SELECT id, name FROM fish_types WHERE LOWER(name) = LOWER($1) AND (branch_id = $2 OR branch_id IS NULL) LIMIT 1',
+              [fName, currentEntry.branch_id]
+            );
+            if (fCheck.rows.length > 0) {
+              fId = fCheck.rows[0].id;
+              fName = fCheck.rows[0].name;
+            } else {
+              const newFish = await client.query(
+                `INSERT INTO fish_types (id, branch_id, name, is_active)
+                 VALUES (gen_random_uuid(), NULL, $1, true)
+                 ON CONFLICT DO NOTHING
+                 RETURNING id, name`,
+                [fName]
+              );
+              if (newFish.rows.length > 0) {
+                fId = newFish.rows[0].id;
+                fName = newFish.rows[0].name;
+              }
+            }
+          }
+
           const boxRes = await client.query(
             `
             INSERT INTO entry_boxes (id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id)
@@ -623,8 +748,8 @@ async function updateEntry(req, res, next) {
             `,
             [
               id,
-              box.fish_type_id || null,
-              box.fish_name ? box.fish_name.trim().toUpperCase() : 'FISH',
+              fId,
+              fName,
               parseInt(box.box_count, 10),
               parseFloat(box.mix_percentage) || 100.00,
               box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== '' ? parseInt(box.fish_count, 10) : null,
@@ -779,7 +904,14 @@ async function syncEntries(req, res, next) {
               resolvedPartyId = pLookup.rows[0].id;
               resolvedPartyName = pLookup.rows[0].name;
             } else {
-              throw new Error(`Party "${resolvedPartyName}" not found in masters.`);
+              const newParty = await client.query(
+                `INSERT INTO parties (id, branch_id, name, is_active)
+                 VALUES (gen_random_uuid(), $1, $2, true)
+                 RETURNING id, name`,
+                [branchId, resolvedPartyName]
+              );
+              resolvedPartyId = newParty.rows[0].id;
+              resolvedPartyName = newParty.rows[0].name;
             }
           }
 
@@ -802,7 +934,14 @@ async function syncEntries(req, res, next) {
               resolvedVehicleId = vLookup.rows[0].id;
               resolvedVehicleNo = vLookup.rows[0].vehicle_no;
             } else {
-              throw new Error(`Vehicle "${resolvedVehicleNo}" not found in masters.`);
+              const newVeh = await client.query(
+                `INSERT INTO vehicles (id, branch_id, vehicle_no, is_active)
+                 VALUES (gen_random_uuid(), $1, $2, true)
+                 RETURNING id, vehicle_no`,
+                [branchId, resolvedVehicleNo]
+              );
+              resolvedVehicleId = newVeh.rows[0].id;
+              resolvedVehicleNo = newVeh.rows[0].vehicle_no;
             }
           }
 
@@ -827,7 +966,17 @@ async function syncEntries(req, res, next) {
                 fId = fLookup.rows[0].id;
                 fName = fLookup.rows[0].name;
               } else {
-                throw new Error(`Fish species "${fName}" not found in masters.`);
+                const newFish = await client.query(
+                  `INSERT INTO fish_types (id, branch_id, name, is_active)
+                   VALUES (gen_random_uuid(), NULL, $1, true)
+                   ON CONFLICT DO NOTHING
+                   RETURNING id, name`,
+                  [fName]
+                );
+                if (newFish.rows.length > 0) {
+                  fId = newFish.rows[0].id;
+                  fName = newFish.rows[0].name;
+                }
               }
             }
 
@@ -839,16 +988,36 @@ async function syncEntries(req, res, next) {
             });
           }
 
-          // 4. Atomic serial allocation across branch (incremental regardless of day)
-          const serialRes = await client.query(
-            `
-            SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
-            FROM entries
-            WHERE branch_id = $1
-            `,
-            [branchId]
-          );
-          const dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+          // 4. Serial allocation (respects manual slip number when available and unassigned)
+          let dailySlNo;
+          const offlineSlipInput = item.daily_sl_no !== undefined && item.daily_sl_no !== null && item.daily_sl_no !== ''
+            ? item.daily_sl_no
+            : item.slip_no;
+
+          if (offlineSlipInput !== undefined && offlineSlipInput !== null && offlineSlipInput !== '') {
+            const parsed = parseInt(String(offlineSlipInput).replace(/\D+/g, ''), 10);
+            if (!isNaN(parsed) && parsed > 0) {
+              const dupCheck = await client.query(
+                'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2',
+                [branchId, parsed]
+              );
+              if (dupCheck.rows.length === 0) {
+                dailySlNo = parsed;
+              }
+            }
+          }
+
+          if (!dailySlNo) {
+            const serialRes = await client.query(
+              `
+              SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
+              FROM entries
+              WHERE branch_id = $1
+              `,
+              [branchId]
+            );
+            dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+          }
 
           const computedRemarks = item.remarks && item.remarks.trim()
             ? item.remarks.trim()
