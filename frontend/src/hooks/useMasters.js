@@ -87,9 +87,9 @@ export function useFishTypes(branchId) {
 export function useCreateQuickParty(branchId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, phone }) => {
+    mutationFn: async ({ name, phone, code }) => {
       if (navigator.onLine) {
-        const res = await api.post('/masters/parties', { name, phone });
+        const res = await api.post('/masters/parties', { name, phone, code });
         return res.data;
       }
       // Offline fallback: cache locally
@@ -97,6 +97,7 @@ export function useCreateQuickParty(branchId) {
         id: `offline_party_${Date.now()}`,
         branch_id: branchId,
         name: name.trim(),
+        code: code ? code.trim() : null,
         phone: phone || null,
         is_active: true,
       };
@@ -119,9 +120,9 @@ export function useCreateQuickParty(branchId) {
 export function useCreateQuickVehicle(branchId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ vehicle_no, party_id }) => {
+    mutationFn: async ({ vehicle_no, party_id, notes }) => {
       if (navigator.onLine) {
-        const res = await api.post('/masters/vehicles', { vehicle_no, party_id });
+        const res = await api.post('/masters/vehicles', { vehicle_no, party_id, notes });
         return res.data;
       }
       // Offline fallback: cache locally
@@ -130,6 +131,7 @@ export function useCreateQuickVehicle(branchId) {
         branch_id: branchId,
         vehicle_no: vehicle_no.trim().toUpperCase(),
         party_id: party_id || null,
+        notes: notes || null,
         is_active: true,
       };
       const existing = (await getCachedMasters('vehicles', branchId)) || [];
