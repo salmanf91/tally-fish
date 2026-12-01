@@ -165,6 +165,7 @@ export default function SearchableSelect({
         <input
           ref={inputRef}
           type="text"
+          maxLength={100}
           value={searchTerm}
           onChange={handleInputChange}
           onFocus={() => setIsOpen(true)}
@@ -261,7 +262,7 @@ export default function SearchableSelect({
                   type="button"
                   onClick={() => {
                     setIsOpen(false);
-                    onCustomAction();
+                    onCustomAction(searchTerm);
                   }}
                   className="w-full text-center py-2 px-3 rounded-xl border border-dashed border-amber-400 bg-amber-50/60 hover:bg-amber-100 text-amber-900 font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
                 >
