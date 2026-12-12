@@ -87,7 +87,11 @@ function parseCSV(text) {
 export default function MastersView() {
   const { activeBranchId, activeBranch, hasPermission } = useBranch();
   const { isOwner, isBillingAdmin, isStaffAdmin } = useAuth();
-  const canCurate = isBillingAdmin(activeBranchId) || isOwner || isStaffAdmin(activeBranchId) || (hasPermission && hasPermission('masters:manage'));
+  const canCurate = isBillingAdmin(activeBranchId) || isOwner || (hasPermission && hasPermission('masters:manage'));
+
+  if (isStaffAdmin(activeBranchId) && !isBillingAdmin(activeBranchId) && !isOwner) {
+    return null;
+  }
 
   const [activeTab, setActiveTab] = useState('parties'); // 'parties' | 'vehicles' | 'fish'
   const [searchTerm, setSearchTerm] = useState('');
@@ -131,6 +135,7 @@ export default function MastersView() {
     whatsapp_no: '',
     vehicle_no: '',
     notes: '',
+    default_rate: '',
     is_active: true,
   });
 
@@ -154,6 +159,7 @@ export default function MastersView() {
       whatsapp_no: '',
       vehicle_no: '',
       notes: '',
+      default_rate: '35.00',
       is_active: true,
     });
     setShowAddEditModal(true);
@@ -169,6 +175,7 @@ export default function MastersView() {
       whatsapp_no: item.whatsapp_no || '',
       vehicle_no: item.vehicle_no || '',
       notes: item.notes || '',
+      default_rate: item.default_rate !== undefined ? String(item.default_rate) : '0.00',
       is_active: item.is_active !== undefined ? item.is_active : true,
     });
     setShowAddEditModal(true);
@@ -213,6 +220,7 @@ export default function MastersView() {
         const payload = {
           name: formData.name.trim().toUpperCase(),
           code: formData.code.trim() ? formData.code.trim().toUpperCase() : null,
+          default_rate: parseFloat(formData.default_rate) || 0.0,
           is_active: formData.is_active,
         };
         if (editingItem) {
@@ -319,12 +327,12 @@ export default function MastersView() {
         '"KL-14-D-5678","Insulated refrigerated","true"\n';
     } else if (activeTab === 'fish') {
       filename = 'sample_fish_types_master.csv';
-      headers = 'name,code,is_active\n';
+      headers = 'name,code,default_rate,is_active\n';
       sampleRows =
-        '"POMFRET","PMF","true"\n' +
-        '"KINGFISH","KGF","true"\n' +
-        '"ANCHOVY","ANC","true"\n' +
-        '"SQUID","SQD","true"\n';
+        '"POMFRET","PMF","180.00","true"\n' +
+        '"KINGFISH","KGF","240.00","true"\n' +
+        '"ANCHOVY","ANC","28.00","true"\n' +
+        '"SQUID","SQD","90.00","true"\n';
     }
 
     const blob = new Blob([headers + sampleRows], { type: 'text/csv;charset=utf-8;' });
@@ -987,6 +995,7 @@ export default function MastersView() {
                       <th className="py-3 px-4 w-12 text-center">#</th>
                       <th className="py-3 px-4">Species Name</th>
                       <th className="py-3 px-4 w-28">Species Code</th>
+                      <th className="py-3 px-4">Default Benchmark Rate</th>
                       <th className="py-3 px-4 w-28">Status</th>
                       <th className="py-3 px-4 w-48 text-right">Actions</th>
                     </tr>
@@ -1028,6 +1037,9 @@ export default function MastersView() {
                               ) : (
                                 <span className="text-slate-400">—</span>
                               )}
+                            </td>
+                            <td className="py-3 px-4 font-mono font-bold text-emerald-700">
+                              ₹{parseFloat(f.default_rate || 0).toFixed(2)} / kg
                             </td>
                             <td className="py-3 px-4">
                               <span
@@ -1082,7 +1094,7 @@ export default function MastersView() {
                           {/* Mobile Collapsible Actions Drawer */}
                           {isExpanded && canCurate && (
                             <tr className="bg-emerald-50/70 border-b border-emerald-200 sm:hidden">
-                              <td colSpan={5} className="p-3">
+                              <td colSpan={6} className="p-3">
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="font-bold text-slate-800">
@@ -1099,6 +1111,9 @@ export default function MastersView() {
                                       {f.is_active ? 'Active' : 'Inactive'}
                                     </span>
                                   </div>
+                                  <p className="text-[11px] text-emerald-800 bg-white/70 p-2 rounded-lg border border-emerald-100 font-mono font-bold">
+                                    Rate Benchmark: ₹{parseFloat(f.default_rate || 0).toFixed(2)} / kg
+                                  </p>
                                   <div className="grid grid-cols-3 gap-2 pt-1 border-t border-emerald-200/60">
                                     <button
                                       type="button"
@@ -1141,7 +1156,7 @@ export default function MastersView() {
               </div>
               <div className="p-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex items-center justify-between">
                 <span>Total Fish Species: <strong>{filteredFishTypes.length}</strong></span>
-                <span className="text-[11px] text-slate-400">Standard factory species catalog</span>
+                <span className="text-[11px] text-slate-400">Standard factory species catalog &amp; pricing benchmarks</span>
               </div>
             </>
           )}
@@ -1287,16 +1302,31 @@ export default function MastersView() {
                     />
                   </div>
 
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700 block mb-1">Catalog Code</label>
-                    <input
-                      type="text"
-                      maxLength={20}
-                      placeholder="e.g. SAR"
-                      value={formData.code}
-                      onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                      className="w-full font-mono bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 block mb-1">Catalog Code</label>
+                      <input
+                        type="text"
+                        maxLength={20}
+                        placeholder="e.g. SAR"
+                        value={formData.code}
+                        onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                        className="w-full font-mono bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 block mb-1">Default Rate (₹/kg)</label>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        placeholder="35.00"
+                        value={formData.default_rate}
+                        onChange={(e) => setFormData({ ...formData, default_rate: e.target.value })}
+                        className="w-full font-mono bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                    </div>
                   </div>
                 </>
               )}

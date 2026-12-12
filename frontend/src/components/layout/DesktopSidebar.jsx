@@ -122,8 +122,9 @@ export default function DesktopSidebar({ activeTab, onSelectTab, isOnline = true
       label: 'Masters',
       icon: Users,
       permission: 'masters:view',
-      roles: ['billingAdmin', 'staffAdmin'],
+      roles: ['billingAdmin'],
       hideForOwner: true,
+      hideForStaff: true,
     },
 
     // Global: Alerts
@@ -137,8 +138,11 @@ export default function DesktopSidebar({ activeTab, onSelectTab, isOnline = true
   ];
 
   const filteredNavItems = navItems.filter((item) => {
-    // Hide Billing and Masters from Owner view
+    // Hide Billing and Masters from Owner view, and hide Masters from Weighbridge Staff view
     if (role === 'owner' && item.hideForOwner) {
+      return false;
+    }
+    if (role === 'staffAdmin' && item.hideForStaff) {
       return false;
     }
 

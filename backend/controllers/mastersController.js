@@ -503,6 +503,12 @@ async function mergeVehicles(req, res, next) {
 // FISH TYPES CONTROLLER
 // =============================================================================
 
+function sanitizeFishForRole(row, role) {
+  if (!row || role !== 'staffAdmin') return row;
+  const { default_rate, ...safe } = row;
+  return safe;
+}
+
 /**
  * GET /api/masters/fish-types
  */
@@ -531,7 +537,8 @@ async function listFishTypes(req, res, next) {
     sql += ` ORDER BY name ASC`;
 
     const result = await db.query(sql, params);
-    return res.status(200).json({ success: true, count: result.rows.length, data: result.rows });
+    const data = result.rows.map((r) => sanitizeFishForRole(r, req.currentRole));
+    return res.status(200).json({ success: true, count: data.length, data });
   } catch (err) {
     next(err);
   }
@@ -583,7 +590,7 @@ async function createFishType(req, res, next) {
       ipAddress: req.ip,
     });
 
-    return res.status(201).json({ success: true, data: newFishType });
+    return res.status(201).json({ success: true, data: sanitizeFishForRole(newFishType, req.currentRole) });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({
@@ -644,7 +651,7 @@ async function updateFishType(req, res, next) {
       ipAddress: req.ip,
     });
 
-    return res.status(200).json({ success: true, data: updatedFishType });
+    return res.status(200).json({ success: true, data: sanitizeFishForRole(updatedFishType, req.currentRole) });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({

@@ -34,7 +34,6 @@ export default function MobileTouchNav({ activeTab, onSelectTab }) {
     tabs = [
       { id: 'today', label: 'Today', icon: Clock },
       { id: 'new', label: 'New entry', icon: PlusCircle },
-      { id: 'masters', label: 'Masters', icon: Users },
     ];
   } else {
     // Custom Enterprise Roles: Dynamically build tabs from granted permissions
