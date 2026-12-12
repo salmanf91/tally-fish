@@ -89,6 +89,20 @@ async function runTests() {
     const billingLogin = await request('POST', '/auth/login', { username: 'billing_user', pin: '2222' });
     assert(billingLogin.status === 200 && billingLogin.body.token, 'billingAdmin PIN Authentication & JWT generation');
     const billingToken = billingLogin.body.token;
+    assert(
+      Array.isArray(adminLogin.body.branches) &&
+      Array.isArray(billingLogin.body.branches) &&
+      billingLogin.body.branches.length === adminLogin.body.branches.length,
+      `Admin & Billing have equal all-branch access (${billingLogin.body.branches?.length || 0} branches)`
+    );
+    const secondBranch = billingLogin.body.branches.find((b) => b.branch_id !== branchId);
+    if (secondBranch) {
+      const billingSecondBranchRes = await request('GET', '/masters/parties', null, {
+        Authorization: `Bearer ${billingToken}`,
+        'X-Branch-ID': secondBranch.branch_id,
+      });
+      assert(billingSecondBranchRes.status === 200, 'billingAdmin can access second branch masters');
+    }
 
     // 3. Middleware & X-Branch-ID Enforcement
     console.log('\n--- Test Group: requireBranchRole & X-Branch-ID Middleware ---');
@@ -108,10 +122,13 @@ async function runTests() {
     const newPartyRes = await request(
       'POST',
       '/masters/parties',
-      { name: `Quick Vendor ${Date.now()}`, phone: '+919988776655' },
+      { name: `Quick Vendor ${Date.now()}`, phone: '+919988776655', whatsapp_no: '+919988776655' },
       { Authorization: `Bearer ${staffToken}`, 'X-Branch-ID': branchId }
     );
-    assert(newPartyRes.status === 201 && newPartyRes.body.data.id, 'Staff on-the-fly quick creation of Party');
+    assert(
+      newPartyRes.status === 201 && newPartyRes.body.data.id && newPartyRes.body.data.whatsapp_no === '+919988776655',
+      'Staff on-the-fly quick creation of Party with whatsapp_no'
+    );
     const partyId = newPartyRes.body.data.id;
 
     const newVehicleRes = await request(
@@ -136,10 +153,13 @@ async function runTests() {
     const updatedPartyRes = await request(
       'PUT',
       `/masters/parties/${partyId}`,
-      { name: `EDITED-PARTY-${Date.now()}` },
+      { name: `EDITED-PARTY-${Date.now()}`, whatsapp_no: '+919876543210' },
       { Authorization: `Bearer ${staffToken}`, 'X-Branch-ID': branchId }
     );
-    assert(updatedPartyRes.status === 200, 'Staff can edit party name');
+    assert(
+      updatedPartyRes.status === 200 && updatedPartyRes.body.data.whatsapp_no === '+919876543210',
+      'Staff can edit party name & whatsapp_no'
+    );
 
     const updatedVehRes = await request(
       'PUT',
@@ -205,6 +225,26 @@ async function runTests() {
       'X-Branch-ID': branchId,
     });
     assert(duplicateSlipRes.status === 409, 'Duplicate manual slip number correctly rejected with 409 conflict');
+
+    // Blank / Nullable Slip Number Support (multiple blank slips allowed on same date/branch)
+    const blankSlipPayload = { ...entryPayload, daily_sl_no: null };
+    const blankSlipRes1 = await request('POST', '/entries', blankSlipPayload, {
+      Authorization: `Bearer ${staffToken}`,
+      'X-Branch-ID': branchId,
+    });
+    if (blankSlipRes1.body.data?.id) createdTestEntryIds.push(blankSlipRes1.body.data.id);
+    const blankSlipRes2 = await request('POST', '/entries', blankSlipPayload, {
+      Authorization: `Bearer ${staffToken}`,
+      'X-Branch-ID': branchId,
+    });
+    if (blankSlipRes2.body.data?.id) createdTestEntryIds.push(blankSlipRes2.body.data.id);
+    assert(
+      blankSlipRes1.status === 201 &&
+      blankSlipRes2.status === 201 &&
+      blankSlipRes1.body.data.daily_sl_no === null &&
+      blankSlipRes2.body.data.daily_sl_no === null,
+      'Multiple entries with blank (null) slip number created without conflict'
+    );
 
     // 6. Rate Fixing & Server-Side Locking by billingAdmin
     console.log('\n--- Test Group: Rate Fixing & Locking by billingAdmin ---');

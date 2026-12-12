@@ -14,7 +14,9 @@ export default function LockedSlipModal({ entry, onClose, onEditEntry, onDeleteE
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-bold text-slate-900">
-                Entry #{entry.daily_sl_no !== '—' ? entry.daily_sl_no : ''}
+                {entry.daily_sl_no != null && entry.daily_sl_no !== '' && entry.daily_sl_no !== '—'
+                  ? `Entry #${entry.daily_sl_no}`
+                  : 'Entry (No Slip #)'}
               </h3>
               {isHoldReview ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300">

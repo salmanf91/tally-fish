@@ -151,12 +151,13 @@ export default function AccountsView() {
 
   // Open Add User Modal
   const handleOpenAdd = () => {
+    const initialRole = roles[0]?.id || 'staffAdmin';
     setFormUsername('');
     setFormPin('');
-    setFormRole(roles[0]?.id || 'staffAdmin');
+    setFormRole(initialRole);
     setFormBranchId(activeBranchId || (branches[0] && branches[0].id) || '');
     setFormIsActive(true);
-    setFormAssignAllBranches(false);
+    setFormAssignAllBranches(initialRole === 'owner' || initialRole === 'billingAdmin');
     setErrorMessage('');
     setSuccessMessage('');
     setModalMode('add');
@@ -170,9 +171,13 @@ export default function AccountsView() {
     setFormIsActive(user.is_active);
 
     const firstRole = user.branch_roles?.[0];
-    setFormRole(firstRole?.role || 'staffAdmin');
+    const resolvedRole = firstRole?.role || 'staffAdmin';
+    setFormRole(resolvedRole);
 
-    const isAll = branches.length > 0 && user.branch_roles?.length === branches.length;
+    const isAll =
+      resolvedRole === 'owner' ||
+      resolvedRole === 'billingAdmin' ||
+      (branches.length > 0 && user.branch_roles?.length === branches.length);
     setFormAssignAllBranches(isAll);
     setFormBranchId(firstRole?.branch_id || activeBranchId || (branches[0] && branches[0].id) || '');
 
@@ -677,7 +682,11 @@ export default function AccountsView() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="flex flex-wrap gap-1">
-                              {acc.branch_roles && acc.branch_roles.length > 0 ? (
+                              {primaryRole === 'owner' || primaryRole === 'billingAdmin' ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                                  All Branches ({branches.length || acc.branch_roles?.length || 0})
+                                </span>
+                              ) : acc.branch_roles && acc.branch_roles.length > 0 ? (
                                 acc.branch_roles.map((br) => (
                                   <span
                                     key={br.id || br.branch_id}
@@ -919,7 +928,13 @@ export default function AccountsView() {
                 </label>
                 <select
                   value={formRole}
-                  onChange={(e) => setFormRole(e.target.value)}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setFormRole(nextRole);
+                    if (nextRole === 'owner' || nextRole === 'billingAdmin') {
+                      setFormAssignAllBranches(true);
+                    }
+                  }}
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white cursor-pointer"
                 >
                   {roles.map((r) => (
@@ -942,26 +957,33 @@ export default function AccountsView() {
                   <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={formAssignAllBranches}
+                      checked={formAssignAllBranches || formRole === 'owner' || formRole === 'billingAdmin'}
+                      disabled={formRole === 'owner' || formRole === 'billingAdmin'}
                       onChange={(e) => setFormAssignAllBranches(e.target.checked)}
-                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                      className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 disabled:opacity-60"
                     />
                     <span>All Branches</span>
                   </label>
                 </div>
 
-                {!formAssignAllBranches && (
-                  <select
-                    value={formBranchId}
-                    onChange={(e) => setFormBranchId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white cursor-pointer"
-                  >
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name} ({b.code})
-                      </option>
-                    ))}
-                  </select>
+                {formRole === 'owner' || formRole === 'billingAdmin' ? (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 font-medium">
+                    Admin and Billing roles automatically receive access to all active branches.
+                  </p>
+                ) : (
+                  !formAssignAllBranches && (
+                    <select
+                      value={formBranchId}
+                      onChange={(e) => setFormBranchId(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white cursor-pointer"
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} ({b.code})
+                        </option>
+                      ))}
+                    </select>
+                  )
                 )}
               </div>
 

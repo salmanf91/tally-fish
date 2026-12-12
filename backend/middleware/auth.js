@@ -64,7 +64,7 @@ function requireBranchRole(allowedRoles = []) {
       }
 
       // Check if user has an active role in this branch
-      const roleResult = await db.query(
+      let roleResult = await db.query(
         `
         SELECT ubr.role, b.is_active as branch_active, r.name as role_name, r.permissions
         FROM user_branch_roles ubr
@@ -74,6 +74,31 @@ function requireBranchRole(allowedRoles = []) {
         `,
         [req.user.id, branchId]
       );
+
+      // Admin (owner) and Billing (billingAdmin) automatically have access across all active branches
+      if (roleResult.rows.length === 0) {
+        const branchCheck = await db.query(
+          'SELECT is_active FROM branches WHERE id = $1',
+          [branchId]
+        );
+        if (branchCheck.rows.length > 0 && branchCheck.rows[0].is_active) {
+          const globalRoleRes = await db.query(
+            `
+            SELECT ubr.role, true as branch_active, r.name as role_name, r.permissions
+            FROM user_branch_roles ubr
+            JOIN branches b ON b.id = ubr.branch_id AND b.is_active = true
+            LEFT JOIN roles r ON r.id = ubr.role
+            WHERE ubr.user_id = $1 AND ubr.role IN ('owner', 'billingAdmin')
+            ORDER BY CASE WHEN ubr.role = 'owner' THEN 0 ELSE 1 END
+            LIMIT 1
+            `,
+            [req.user.id]
+          );
+          if (globalRoleRes.rows.length > 0) {
+            roleResult = globalRoleRes;
+          }
+        }
+      }
 
       if (roleResult.rows.length === 0) {
         return res.status(403).json({

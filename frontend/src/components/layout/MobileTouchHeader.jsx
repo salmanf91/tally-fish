@@ -308,7 +308,7 @@ export default function MobileTouchHeader({ isOnline = true, onSelectTab }) {
                       <div>
                         <div className="font-bold text-slate-900">{entry.party_name}</div>
                         <div className="text-[10px] text-slate-500 font-mono">
-                          {entry.vehicle_no} · {entry.net_kg} kg · #{entry.daily_sl_no || 'Slip'}
+                          {entry.vehicle_no} · {entry.net_kg} kg · {entry.daily_sl_no ? `#${entry.daily_sl_no}` : 'No Slip #'}
                         </div>
                       </div>
                       {onSelectTab && (

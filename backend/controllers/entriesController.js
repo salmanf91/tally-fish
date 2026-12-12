@@ -212,39 +212,48 @@ async function createEntry(req, res, next) {
         });
       }
 
-      // 4. Determine serial number (supports manual slip number with atomic incremental fallback)
+      // 4. Determine serial number:
+      // - Explicit null or empty string ('') => leave slip number blank (NULL)
+      // - Numeric value => validate uniqueness and use manual slip number
+      // - Undefined => auto-increment across branch
       let dailySlNo;
-      const manualSlipInput = req.body.daily_sl_no !== undefined && req.body.daily_sl_no !== null && req.body.daily_sl_no !== ''
-        ? req.body.daily_sl_no
-        : req.body.slip_no;
+      const hasExplicitSlNo = req.body.daily_sl_no !== undefined;
+      const hasExplicitSlipStr = req.body.slip_no !== undefined;
+      const isExplicitBlank =
+        (hasExplicitSlNo && (req.body.daily_sl_no === null || req.body.daily_sl_no === '')) ||
+        (!hasExplicitSlNo && hasExplicitSlipStr && (req.body.slip_no === null || String(req.body.slip_no).trim() === ''));
 
-      if (manualSlipInput !== undefined && manualSlipInput !== null && manualSlipInput !== '') {
-        const parsed = parseInt(String(manualSlipInput).replace(/\D+/g, ''), 10);
-        if (!isNaN(parsed) && parsed > 0) {
-          dailySlNo = parsed;
-          // Check for duplicate slip number in this branch
-          const existingCheck = await client.query(
-            'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2',
-            [branchId, dailySlNo]
-          );
-          if (existingCheck.rows.length > 0) {
-            const err = new Error(`Slip #${dailySlNo} already exists in this branch. Please enter a different slip number.`);
-            err.status = 409;
-            throw err;
+      if (isExplicitBlank) {
+        dailySlNo = null;
+      } else {
+        const manualSlipInput = hasExplicitSlNo ? req.body.daily_sl_no : req.body.slip_no;
+        if (manualSlipInput !== undefined && manualSlipInput !== null && manualSlipInput !== '') {
+          const parsed = parseInt(String(manualSlipInput).replace(/\D+/g, ''), 10);
+          if (!isNaN(parsed) && parsed > 0) {
+            dailySlNo = parsed;
+            const existingCheck = await client.query(
+              'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2',
+              [branchId, dailySlNo]
+            );
+            if (existingCheck.rows.length > 0) {
+              const err = new Error(`Slip #${dailySlNo} already exists in this branch. Please enter a different slip number.`);
+              err.status = 409;
+              throw err;
+            }
           }
         }
-      }
 
-      if (!dailySlNo) {
-        const serialRes = await client.query(
-          `
-          SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
-          FROM entries
-          WHERE branch_id = $1
-          `,
-          [branchId]
-        );
-        dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+        if (dailySlNo === undefined) {
+          const serialRes = await client.query(
+            `
+            SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
+            FROM entries
+            WHERE branch_id = $1
+            `,
+            [branchId]
+          );
+          dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+        }
       }
 
       // Generate narrative remarks if not supplied
@@ -434,7 +443,7 @@ async function getEntries(req, res, next) {
 
     sql += `
       GROUP BY e.id
-      ORDER BY e.entry_date DESC, e.daily_sl_no DESC
+      ORDER BY e.entry_date DESC, e.daily_sl_no DESC NULLS LAST, e.created_at DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
     `;
     params.push(parseInt(limit, 10), parseInt(offset, 10));
@@ -583,25 +592,32 @@ async function updateEntry(req, res, next) {
     }
 
     const updatedResult = await db.withTransaction(async (client) => {
-      // 1. Resolve Slip Number (manual update support)
+      // 1. Resolve Slip Number (manual update or clearing to blank)
       let resolvedDailySlNo = currentEntry.daily_sl_no;
-      const updateSlipInput = req.body.daily_sl_no !== undefined && req.body.daily_sl_no !== null && req.body.daily_sl_no !== ''
-        ? req.body.daily_sl_no
-        : req.body.slip_no;
+      const hasExplicitSlNo = req.body.daily_sl_no !== undefined;
+      const hasExplicitSlipStr = req.body.slip_no !== undefined;
+      const isExplicitBlank =
+        (hasExplicitSlNo && (req.body.daily_sl_no === null || req.body.daily_sl_no === '')) ||
+        (!hasExplicitSlNo && hasExplicitSlipStr && (req.body.slip_no === null || String(req.body.slip_no).trim() === ''));
 
-      if (updateSlipInput !== undefined && updateSlipInput !== null && updateSlipInput !== '') {
-        const parsed = parseInt(String(updateSlipInput).replace(/\D+/g, ''), 10);
-        if (!isNaN(parsed) && parsed > 0 && parsed !== currentEntry.daily_sl_no) {
-          const duplicateCheck = await client.query(
-            'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2 AND id != $3',
-            [currentEntry.branch_id, parsed, id]
-          );
-          if (duplicateCheck.rows.length > 0) {
-            const err = new Error(`Slip #${parsed} already exists in this branch. Please choose another slip number.`);
-            err.status = 409;
-            throw err;
+      if (isExplicitBlank) {
+        resolvedDailySlNo = null;
+      } else {
+        const updateSlipInput = hasExplicitSlNo ? req.body.daily_sl_no : req.body.slip_no;
+        if (updateSlipInput !== undefined && updateSlipInput !== null && updateSlipInput !== '') {
+          const parsed = parseInt(String(updateSlipInput).replace(/\D+/g, ''), 10);
+          if (!isNaN(parsed) && parsed > 0 && parsed !== currentEntry.daily_sl_no) {
+            const duplicateCheck = await client.query(
+              'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2 AND id != $3',
+              [currentEntry.branch_id, parsed, id]
+            );
+            if (duplicateCheck.rows.length > 0) {
+              const err = new Error(`Slip #${parsed} already exists in this branch. Please choose another slip number.`);
+              err.status = 409;
+              throw err;
+            }
+            resolvedDailySlNo = parsed;
           }
-          resolvedDailySlNo = parsed;
         }
       }
 
@@ -988,35 +1004,42 @@ async function syncEntries(req, res, next) {
             });
           }
 
-          // 4. Serial allocation (respects manual slip number when available and unassigned)
+          // 4. Serial allocation (supports blank/null, manual slip number, or auto-increment)
           let dailySlNo;
-          const offlineSlipInput = item.daily_sl_no !== undefined && item.daily_sl_no !== null && item.daily_sl_no !== ''
-            ? item.daily_sl_no
-            : item.slip_no;
+          const hasOfflineSlNo = item.daily_sl_no !== undefined;
+          const hasOfflineSlipStr = item.slip_no !== undefined;
+          const isOfflineBlank =
+            (hasOfflineSlNo && (item.daily_sl_no === null || item.daily_sl_no === '')) ||
+            (!hasOfflineSlNo && hasOfflineSlipStr && (item.slip_no === null || String(item.slip_no).trim() === ''));
 
-          if (offlineSlipInput !== undefined && offlineSlipInput !== null && offlineSlipInput !== '') {
-            const parsed = parseInt(String(offlineSlipInput).replace(/\D+/g, ''), 10);
-            if (!isNaN(parsed) && parsed > 0) {
-              const dupCheck = await client.query(
-                'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2',
-                [branchId, parsed]
-              );
-              if (dupCheck.rows.length === 0) {
-                dailySlNo = parsed;
+          if (isOfflineBlank) {
+            dailySlNo = null;
+          } else {
+            const offlineSlipInput = hasOfflineSlNo ? item.daily_sl_no : item.slip_no;
+            if (offlineSlipInput !== undefined && offlineSlipInput !== null && offlineSlipInput !== '') {
+              const parsed = parseInt(String(offlineSlipInput).replace(/\D+/g, ''), 10);
+              if (!isNaN(parsed) && parsed > 0) {
+                const dupCheck = await client.query(
+                  'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2',
+                  [branchId, parsed]
+                );
+                if (dupCheck.rows.length === 0) {
+                  dailySlNo = parsed;
+                }
               }
             }
-          }
 
-          if (!dailySlNo) {
-            const serialRes = await client.query(
-              `
-              SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
-              FROM entries
-              WHERE branch_id = $1
-              `,
-              [branchId]
-            );
-            dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+            if (dailySlNo === undefined) {
+              const serialRes = await client.query(
+                `
+                SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
+                FROM entries
+                WHERE branch_id = $1
+                `,
+                [branchId]
+              );
+              dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
+            }
           }
 
           const computedRemarks = item.remarks && item.remarks.trim()
@@ -1181,9 +1204,10 @@ async function deleteEntry(req, res, next) {
       ipAddress: req.ip,
     });
 
+    const slipLabel = currentEntry.slip_no || currentEntry.daily_sl_no;
     return res.status(200).json({
       success: true,
-      message: `Entry slip #${currentEntry.slip_no || currentEntry.daily_sl_no} deleted successfully.`,
+      message: slipLabel ? `Entry slip #${slipLabel} deleted successfully.` : 'Entry slip deleted successfully.',
     });
   } catch (err) {
     next(err);

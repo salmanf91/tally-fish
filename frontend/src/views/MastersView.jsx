@@ -128,10 +128,9 @@ export default function MastersView() {
     name: '',
     code: '',
     phone: '',
+    whatsapp_no: '',
     vehicle_no: '',
-    party_id: '',
     notes: '',
-    default_rate: '',
     is_active: true,
   });
 
@@ -152,10 +151,9 @@ export default function MastersView() {
       name: '',
       code: '',
       phone: '',
+      whatsapp_no: '',
       vehicle_no: '',
-      party_id: '',
       notes: '',
-      default_rate: '35.00',
       is_active: true,
     });
     setShowAddEditModal(true);
@@ -168,10 +166,9 @@ export default function MastersView() {
       name: item.name || '',
       code: item.code || '',
       phone: item.phone || '',
+      whatsapp_no: item.whatsapp_no || '',
       vehicle_no: item.vehicle_no || '',
-      party_id: item.party_id || '',
       notes: item.notes || '',
-      default_rate: item.default_rate !== undefined ? String(item.default_rate) : '0.00',
       is_active: item.is_active !== undefined ? item.is_active : true,
     });
     setShowAddEditModal(true);
@@ -187,6 +184,7 @@ export default function MastersView() {
           name: formData.name.trim(),
           code: formData.code.trim() ? formData.code.trim().toUpperCase() : null,
           phone: formData.phone.trim() || null,
+          whatsapp_no: formData.whatsapp_no.trim() || null,
           is_active: formData.is_active,
         };
         if (editingItem) {
@@ -200,7 +198,6 @@ export default function MastersView() {
         if (!formData.vehicle_no.trim()) throw new Error('Vehicle number is required');
         const payload = {
           vehicle_no: formData.vehicle_no.trim().toUpperCase(),
-          party_id: formData.party_id || null,
           notes: formData.notes.trim() || null,
           is_active: formData.is_active,
         };
@@ -216,7 +213,6 @@ export default function MastersView() {
         const payload = {
           name: formData.name.trim().toUpperCase(),
           code: formData.code.trim() ? formData.code.trim().toUpperCase() : null,
-          default_rate: parseFloat(formData.default_rate) || 0.0,
           is_active: formData.is_active,
         };
         if (editingItem) {
@@ -309,26 +305,26 @@ export default function MastersView() {
 
     if (activeTab === 'parties') {
       filename = 'sample_parties_master.csv';
-      headers = 'name,code,phone,is_active\n';
+      headers = 'name,code,phone,whatsapp_no,is_active\n';
       sampleRows =
-        '"Karnataka Fisheries","KF01","+919876543210","true"\n' +
-        '"Arabian Sea Catchers","ASC","+919844001122","true"\n' +
-        '"Malpe Trawlers Union","MTU","+919822334455","true"\n';
+        '"Karnataka Fisheries","KF01","+919876543210","+919876543210","true"\n' +
+        '"Arabian Sea Catchers","ASC","+919844001122","+919844001122","true"\n' +
+        '"Malpe Trawlers Union","MTU","+919822334455","","true"\n';
     } else if (activeTab === 'vehicles') {
       filename = 'sample_vehicles_master.csv';
-      headers = 'vehicle_no,party_name,notes,is_active\n';
+      headers = 'vehicle_no,notes,is_active\n';
       sampleRows =
-        '"KA-19-AB-9999","Coastal Catchers Ltd","10-ton insulated truck","true"\n' +
-        '"KA-20-C-1234","","Direct port delivery freelance truck","true"\n' +
-        '"KL-14-D-5678","Karnataka Fisheries","Insulated refrigerated","true"\n';
+        '"KA-19-AB-9999","10-ton insulated truck","true"\n' +
+        '"KA-20-C-1234","Direct port delivery freelance truck","true"\n' +
+        '"KL-14-D-5678","Insulated refrigerated","true"\n';
     } else if (activeTab === 'fish') {
       filename = 'sample_fish_types_master.csv';
-      headers = 'name,code,default_rate,is_active\n';
+      headers = 'name,code,is_active\n';
       sampleRows =
-        '"POMFRET","PMF","180.00","true"\n' +
-        '"KINGFISH","KGF","240.00","true"\n' +
-        '"ANCHOVY","ANC","28.00","true"\n' +
-        '"SQUID","SQD","90.00","true"\n';
+        '"POMFRET","PMF","true"\n' +
+        '"KINGFISH","KGF","true"\n' +
+        '"ANCHOVY","ANC","true"\n' +
+        '"SQUID","SQD","true"\n';
     }
 
     const blob = new Blob([headers + sampleRows], { type: 'text/csv;charset=utf-8;' });
@@ -409,7 +405,8 @@ export default function MastersView() {
         return (
           p.name?.toLowerCase().includes(term) ||
           p.code?.toLowerCase().includes(term) ||
-          p.phone?.toLowerCase().includes(term)
+          p.phone?.toLowerCase().includes(term) ||
+          p.whatsapp_no?.toLowerCase().includes(term)
         );
       }
       return true;
@@ -424,7 +421,6 @@ export default function MastersView() {
         const term = searchTerm.toLowerCase();
         return (
           v.vehicle_no?.toLowerCase().includes(term) ||
-          v.party_name?.toLowerCase().includes(term) ||
           v.notes?.toLowerCase().includes(term)
         );
       }
@@ -619,7 +615,7 @@ export default function MastersView() {
                       <th className="py-3 px-4 w-12 text-center">#</th>
                       <th className="py-3 px-4">Vendor / Party Name</th>
                       <th className="py-3 px-4 w-28">Code</th>
-                      <th className="py-3 px-4">Phone / Contact</th>
+                      <th className="py-3 px-4">Phone / WhatsApp</th>
                       <th className="py-3 px-4 w-28">Status</th>
                       <th className="py-3 px-4 w-48 text-right">Actions</th>
                     </tr>
@@ -663,7 +659,14 @@ export default function MastersView() {
                               )}
                             </td>
                             <td className="py-3 px-4 font-mono text-slate-600">
-                              {p.phone || <span className="text-slate-400">—</span>}
+                              <div className="space-y-0.5">
+                                <div>{p.phone || <span className="text-slate-400">—</span>}</div>
+                                {p.whatsapp_no && (
+                                  <div className="text-[10px] font-bold text-emerald-700">
+                                    WA: {p.whatsapp_no}
+                                  </div>
+                                )}
+                              </div>
                             </td>
                             <td className="py-3 px-4">
                               <span
@@ -735,9 +738,9 @@ export default function MastersView() {
                                       {p.is_active ? 'Active' : 'Inactive'}
                                     </span>
                                   </div>
-                                  {p.phone && (
+                                  {(p.phone || p.whatsapp_no) && (
                                     <p className="text-[11px] text-slate-600 bg-white/70 p-2 rounded-lg border border-amber-100 font-mono">
-                                      Phone: {p.phone}
+                                      {p.phone ? `Phone: ${p.phone}` : ''}{p.phone && p.whatsapp_no ? ' · ' : ''}{p.whatsapp_no ? `WA: ${p.whatsapp_no}` : ''}
                                     </p>
                                   )}
                                   <div className="grid grid-cols-3 gap-2 pt-1 border-t border-amber-200/60">
@@ -806,7 +809,6 @@ export default function MastersView() {
                     <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       <th className="py-3 px-4 w-12 text-center">#</th>
                       <th className="py-3 px-4 whitespace-nowrap">Vehicle No</th>
-                      <th className="py-3 px-4">Associated Vendor / Owner</th>
                       <th className="py-3 px-4">Tare / Notes</th>
                       <th className="py-3 px-4 w-28">Status</th>
                       <th className="py-3 px-4 w-48 text-right">Actions</th>
@@ -840,9 +842,6 @@ export default function MastersView() {
                                 </button>
                               )}
                             </div>
-                          </td>
-                          <td className="py-3 px-4 font-medium text-slate-800">
-                            {v.party_name || <span className="text-slate-400 italic">Generic / Freelance</span>}
                           </td>
                           <td className="py-3 px-4 text-slate-600">
                             {v.notes ? <span className="text-[11px] text-slate-500 font-mono">{v.notes}</span> : <span className="text-slate-400">—</span>}
@@ -900,7 +899,7 @@ export default function MastersView() {
                         {/* Mobile Collapsible Actions Drawer */}
                         {expandedRowId === v.id && canCurate && (
                           <tr className="bg-blue-50/70 border-b border-blue-200 sm:hidden">
-                            <td colSpan={6} className="p-3">
+                            <td colSpan={5} className="p-3">
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between text-xs">
                                   <span className="font-bold text-slate-800">
@@ -988,7 +987,6 @@ export default function MastersView() {
                       <th className="py-3 px-4 w-12 text-center">#</th>
                       <th className="py-3 px-4">Species Name</th>
                       <th className="py-3 px-4 w-28">Species Code</th>
-                      <th className="py-3 px-4">Default Benchmark Rate</th>
                       <th className="py-3 px-4 w-28">Status</th>
                       <th className="py-3 px-4 w-48 text-right">Actions</th>
                     </tr>
@@ -1030,9 +1028,6 @@ export default function MastersView() {
                               ) : (
                                 <span className="text-slate-400">—</span>
                               )}
-                            </td>
-                            <td className="py-3 px-4 font-mono font-bold text-emerald-700">
-                              ₹{parseFloat(f.default_rate || 0).toFixed(2)} / kg
                             </td>
                             <td className="py-3 px-4">
                               <span
@@ -1087,7 +1082,7 @@ export default function MastersView() {
                           {/* Mobile Collapsible Actions Drawer */}
                           {isExpanded && canCurate && (
                             <tr className="bg-emerald-50/70 border-b border-emerald-200 sm:hidden">
-                              <td colSpan={6} className="p-3">
+                              <td colSpan={5} className="p-3">
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between text-xs">
                                     <span className="font-bold text-slate-800">
@@ -1104,9 +1099,6 @@ export default function MastersView() {
                                       {f.is_active ? 'Active' : 'Inactive'}
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-emerald-800 bg-white/70 p-2 rounded-lg border border-emerald-100 font-mono font-bold">
-                                    Rate Benchmark: ₹{parseFloat(f.default_rate || 0).toFixed(2)} / kg
-                                  </p>
                                   <div className="grid grid-cols-3 gap-2 pt-1 border-t border-emerald-200/60">
                                     <button
                                       type="button"
@@ -1149,7 +1141,7 @@ export default function MastersView() {
               </div>
               <div className="p-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex items-center justify-between">
                 <span>Total Fish Species: <strong>{filteredFishTypes.length}</strong></span>
-                <span className="text-[11px] text-slate-400">Standard factory species catalog &amp; pricing benchmarks</span>
+                <span className="text-[11px] text-slate-400">Standard factory species catalog</span>
               </div>
             </>
           )}
@@ -1218,6 +1210,30 @@ export default function MastersView() {
                       />
                     </div>
                   </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700">WhatsApp Number</label>
+                      {formData.phone.trim() && formData.whatsapp_no !== formData.phone.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, whatsapp_no: formData.phone.trim() })}
+                          className="text-[10px] font-bold text-emerald-700 hover:underline"
+                        >
+                          Same as Phone
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={25}
+                      placeholder="e.g. +91 9876543210 (used for WhatsApp statements)"
+                      value={formData.whatsapp_no}
+                      onChange={(e) => setFormData({ ...formData, whatsapp_no: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                  </div>
                 </>
               )}
 
@@ -1237,22 +1253,6 @@ export default function MastersView() {
                       onChange={(e) => setFormData({ ...formData, vehicle_no: e.target.value.toUpperCase() })}
                       className="w-full font-mono font-bold bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
                     />
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700 block mb-1">Associated Vendor / Party</label>
-                    <select
-                      value={formData.party_id}
-                      onChange={(e) => setFormData({ ...formData, party_id: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    >
-                      <option value="">-- Freelance / Generic (No fixed vendor) --</option>
-                      {parties.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
                   </div>
 
                   <div>
@@ -1287,31 +1287,16 @@ export default function MastersView() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs font-semibold text-slate-700 block mb-1">Catalog Code</label>
-                      <input
-                        type="text"
-                        maxLength={20}
-                        placeholder="e.g. SAR"
-                        value={formData.code}
-                        onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                        className="w-full font-mono bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-semibold text-slate-700 block mb-1">Default Rate (₹/kg)</label>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min="0"
-                        placeholder="35.00"
-                        value={formData.default_rate}
-                        onChange={(e) => setFormData({ ...formData, default_rate: e.target.value })}
-                        className="w-full font-mono bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      />
-                    </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Catalog Code</label>
+                    <input
+                      type="text"
+                      maxLength={20}
+                      placeholder="e.g. SAR"
+                      value={formData.code}
+                      onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                      className="w-full font-mono bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
                   </div>
                 </>
               )}
@@ -1410,7 +1395,7 @@ export default function MastersView() {
                   rows={4}
                   value={csvRawText}
                   onChange={(e) => handleRawTextChange(e.target.value)}
-                  placeholder={`name,code,phone,is_active\n"Karnataka Fisheries","KF01","+919876543210","true"`}
+                  placeholder={`name,code,phone,whatsapp_no,is_active\n"Karnataka Fisheries","KF01","+919876543210","+919876543210","true"`}
                   className="w-full font-mono text-[11px] p-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
               </div>

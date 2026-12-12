@@ -23,9 +23,10 @@ async function startServer() {
       console.warn('[Database] Schema auto-heal notice:', patchErr.message);
     }
 
-    // Auto-heal schema: Monotonic slip numbering across all days per branch
+    // Auto-heal schema: Monotonic slip numbering across all days per branch (nullable for blank slips)
     try {
       await db.query('ALTER TABLE entries DROP CONSTRAINT IF EXISTS uq_entries_branch_date_sl_no');
+      await db.query('ALTER TABLE entries ALTER COLUMN daily_sl_no DROP NOT NULL');
       await db.query(`
         DO $$
         BEGIN
@@ -36,8 +37,9 @@ async function startServer() {
           END IF;
         END $$;
       `);
+      await db.query('ALTER TABLE parties ADD COLUMN IF NOT EXISTS whatsapp_no VARCHAR(25)');
     } catch (patchErr) {
-      console.warn('[Database] Schema auto-heal notice for slip numbering:', patchErr.message);
+      console.warn('[Database] Schema auto-heal notice for slip numbering / whatsapp_no:', patchErr.message);
     }
 
     // Auto-initialize Hybrid RBAC system roles and permission policies

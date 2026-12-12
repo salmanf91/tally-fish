@@ -8,6 +8,57 @@ const LOCKOUT_THRESHOLD = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
 /**
+ * Resolves a user's active branch assignments.
+ * Users with 'owner' or 'billingAdmin' role automatically receive access to all active branches.
+ */
+async function resolveUserBranches(userId) {
+  const rolesResult = await db.query(
+    `
+    SELECT 
+      ubr.branch_id, 
+      b.name as branch_name, 
+      b.code as branch_code, 
+      ubr.role,
+      COALESCE(r.name, ubr.role) as role_name,
+      COALESCE(r.permissions, '[]'::jsonb) as permissions
+    FROM user_branch_roles ubr
+    JOIN branches b ON b.id = ubr.branch_id
+    LEFT JOIN roles r ON r.id = ubr.role
+    WHERE ubr.user_id = $1 AND b.is_active = true
+    ORDER BY b.name ASC
+    `,
+    [userId]
+  );
+
+  const assigned = rolesResult.rows;
+  const globalEntry =
+    assigned.find((r) => r.role === 'owner') ||
+    assigned.find((r) => r.role === 'billingAdmin');
+
+  if (!globalEntry) {
+    return assigned;
+  }
+
+  const allBranchesRes = await db.query(
+    'SELECT id as branch_id, name as branch_name, code as branch_code FROM branches WHERE is_active = true ORDER BY name ASC'
+  );
+  const byBranchId = new Map(assigned.map((r) => [r.branch_id, r]));
+
+  return allBranchesRes.rows.map((b) => {
+    const existing = byBranchId.get(b.branch_id);
+    if (existing) return existing;
+    return {
+      branch_id: b.branch_id,
+      branch_name: b.branch_name,
+      branch_code: b.branch_code,
+      role: globalEntry.role,
+      role_name: globalEntry.role_name,
+      permissions: globalEntry.permissions,
+    };
+  });
+}
+
+/**
  * POST /api/auth/login
  * Body: { username, pin }
  */
@@ -127,17 +178,8 @@ async function login(req, res, next) {
       [user.id]
     );
 
-    // Fetch branches and roles assigned to this user
-    const rolesResult = await db.query(
-      `
-      SELECT ubr.branch_id, b.name as branch_name, b.code as branch_code, ubr.role
-      FROM user_branch_roles ubr
-      JOIN branches b ON b.id = ubr.branch_id
-      WHERE ubr.user_id = $1 AND b.is_active = true
-      ORDER BY b.name ASC
-      `,
-      [user.id]
-    );
+    // Fetch branches and roles assigned to this user (all active branches for owner / billingAdmin)
+    const userBranches = await resolveUserBranches(user.id);
 
     // Generate JWT
     const token = jwt.sign(
@@ -166,7 +208,7 @@ async function login(req, res, next) {
         id: user.id,
         username: user.username,
       },
-      branches: rolesResult.rows,
+      branches: userBranches,
     });
   } catch (err) {
     next(err);
@@ -192,32 +234,32 @@ async function getCurrentUser(req, res, next) {
       return res.status(404).json({ success: false, error: 'User not found' });
     }
 
-    const rolesResult = await db.query(
-      `
-      SELECT 
-        ubr.branch_id, 
-        b.name as branch_name, 
-        b.code as branch_code, 
-        ubr.role,
-        COALESCE(r.name, ubr.role) as role_name,
-        COALESCE(r.permissions, '[]'::jsonb) as permissions
-      FROM user_branch_roles ubr
-      JOIN branches b ON b.id = ubr.branch_id
-      LEFT JOIN roles r ON r.id = ubr.role
-      WHERE ubr.user_id = $1 AND b.is_active = true
-      ORDER BY b.name ASC
-      `,
-      [req.user.id]
-    );
+    const userBranches = await resolveUserBranches(req.user.id);
 
     return res.status(200).json({
       success: true,
       user: userResult.rows[0],
-      branches: rolesResult.rows,
+      branches: userBranches,
     });
   } catch (err) {
     next(err);
   }
+}
+
+async function expandGlobalBranchRoles(client, rolesToAssign) {
+  if (!Array.isArray(rolesToAssign) || rolesToAssign.length === 0) return rolesToAssign;
+  const globalRole = rolesToAssign.find((r) => r.role === 'owner' || r.role === 'billingAdmin')?.role;
+  if (!globalRole) return rolesToAssign;
+
+  const branchesRes = await client.query('SELECT id FROM branches WHERE is_active = true');
+  const existingBranchIds = new Set(rolesToAssign.map((r) => r.branch_id));
+  const expanded = [...rolesToAssign];
+  for (const b of branchesRes.rows) {
+    if (!existingBranchIds.has(b.id)) {
+      expanded.push({ branch_id: b.id, role: globalRole });
+    }
+  }
+  return expanded;
 }
 
 /**
@@ -263,8 +305,9 @@ async function createUser(req, res, next) {
 
       const newUser = userRes.rows[0];
 
-      if (rolesToAssign.length > 0) {
-        for (const br of rolesToAssign) {
+      const expandedRoles = await expandGlobalBranchRoles(client, rolesToAssign);
+      if (expandedRoles.length > 0) {
+        for (const br of expandedRoles) {
           if (br.branch_id && br.role) {
             await client.query(
               `
@@ -516,8 +559,9 @@ async function updateUser(req, res, next) {
       }
 
       if (rolesToAssign !== null) {
+        const expandedRoles = await expandGlobalBranchRoles(client, rolesToAssign);
         await client.query('DELETE FROM user_branch_roles WHERE user_id = $1', [id]);
-        for (const br of rolesToAssign) {
+        for (const br of expandedRoles) {
           if (br.branch_id && br.role) {
             await client.query(
               `
