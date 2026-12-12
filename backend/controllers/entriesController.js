@@ -1,4 +1,5 @@
 const db = require('../db');
+const { hasEntryBoxWeightColumn } = require('../db/schemaPatch');
 const {
   calculateNetWeight,
   validateBoxMixPercentages,
@@ -7,6 +8,49 @@ const {
 } = require('../utils/calculations');
 const { recordAuditLog } = require('../utils/auditLogger');
 const { eventBus } = require('../notifications');
+
+/**
+ * Inserts a single entry box row, omitting weight_kg only if the column
+ * has not been migrated yet in a restricted DB environment.
+ */
+async function insertEntryBox(client, entryId, box, includeWeightKg) {
+  const fishCount =
+    box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== ''
+      ? parseInt(box.fish_count, 10)
+      : null;
+  const boxGroupId = box.box_group_id ? parseInt(box.box_group_id, 10) : 1;
+
+  if (includeWeightKg) {
+    const parsedWeight =
+      box.weight_kg !== undefined && box.weight_kg !== null && box.weight_kg !== ''
+        ? Math.round(Number(box.weight_kg) * 100) / 100
+        : null;
+    const safeWeight = parsedWeight !== null && !isNaN(parsedWeight) && parsedWeight >= 0 ? parsedWeight : null;
+    const res = await client.query(
+      `
+      INSERT INTO entry_boxes (
+        id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id, weight_kg
+      ) VALUES (
+        gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8
+      ) RETURNING *;
+      `,
+      [entryId, box.fish_type_id, box.fish_name, box.box_count, box.mix_percentage, fishCount, boxGroupId, safeWeight]
+    );
+    return res.rows[0];
+  }
+
+  const res = await client.query(
+    `
+    INSERT INTO entry_boxes (
+      id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id
+    ) VALUES (
+      gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7
+    ) RETURNING *;
+    `,
+    [entryId, box.fish_type_id, box.fish_name, box.box_count, box.mix_percentage, fishCount, boxGroupId]
+  );
+  return res.rows[0];
+}
 
 /**
  * POST /api/entries
@@ -69,6 +113,7 @@ async function createEntry(req, res, next) {
     }
 
     const targetDate = entry_date ? entry_date : new Date().toISOString().split('T')[0];
+    const includeWeightKg = await hasEntryBoxWeightColumn();
 
     const entryResult = await db.withTransaction(async (client) => {
       // 1. Resolve or validate Party
@@ -312,26 +357,7 @@ async function createEntry(req, res, next) {
       // 6. Insert Entry Boxes
       const savedBoxes = [];
       for (const box of validatedBoxes) {
-        const boxRes = await client.query(
-          `
-          INSERT INTO entry_boxes (
-            id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id, weight_kg
-          ) VALUES (
-            gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8
-          ) RETURNING *;
-          `,
-          [
-            newEntry.id,
-            box.fish_type_id,
-            box.fish_name,
-            box.box_count,
-            box.mix_percentage,
-            box.fish_count,
-            box.box_group_id,
-            box.weight_kg,
-          ]
-        );
-        savedBoxes.push(boxRes.rows[0]);
+        savedBoxes.push(await insertEntryBox(client, newEntry.id, box, includeWeightKg));
       }
 
       // Explicit application audit record
@@ -389,6 +415,7 @@ async function getEntries(req, res, next) {
     const branchId = req.branchId;
     const isStaff = req.currentRole === 'staffAdmin';
     const { startDate, endDate, date, party_id, status, limit = 50, offset = 0 } = req.query;
+    const includeWeightKg = await hasEntryBoxWeightColumn();
 
     let sql = `
       SELECT e.*,
@@ -399,8 +426,7 @@ async function getEntries(req, res, next) {
                'box_count', eb.box_count,
                'mix_percentage', eb.mix_percentage,
                'fish_count', eb.fish_count,
-               'box_group_id', eb.box_group_id,
-               'weight_kg', eb.weight_kg
+               'box_group_id', eb.box_group_id${includeWeightKg ? ",\n               'weight_kg', eb.weight_kg" : ''}
              )) FILTER (WHERE eb.id IS NOT NULL), '[]') as boxes
     `;
 
@@ -604,6 +630,8 @@ async function updateEntry(req, res, next) {
       });
     }
 
+    const includeWeightKg = await hasEntryBoxWeightColumn();
+
     const updatedResult = await db.withTransaction(async (client) => {
       // 1. Resolve Slip Number (manual update or clearing to blank)
       let resolvedDailySlNo = currentEntry.daily_sl_no;
@@ -769,29 +797,22 @@ async function updateEntry(req, res, next) {
             }
           }
 
-          const parsedWeightKg =
-            box.weight_kg !== undefined && box.weight_kg !== null && box.weight_kg !== ''
-              ? Math.round(Number(box.weight_kg) * 100) / 100
-              : null;
-
-          const boxRes = await client.query(
-            `
-            INSERT INTO entry_boxes (id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id, weight_kg)
-            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8)
-            RETURNING *;
-            `,
-            [
+          savedBoxes.push(
+            await insertEntryBox(
+              client,
               id,
-              fId,
-              fName,
-              parseInt(box.box_count, 10),
-              parseFloat(box.mix_percentage) || 100.00,
-              box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== '' ? parseInt(box.fish_count, 10) : null,
-              box.box_group_id ? parseInt(box.box_group_id, 10) : 1,
-              parsedWeightKg !== null && !isNaN(parsedWeightKg) && parsedWeightKg >= 0 ? parsedWeightKg : null,
-            ]
+              {
+                fish_type_id: fId,
+                fish_name: fName,
+                box_count: parseInt(box.box_count, 10),
+                mix_percentage: parseFloat(box.mix_percentage) || 100.0,
+                fish_count: box.fish_count,
+                box_group_id: box.box_group_id,
+                weight_kg: box.weight_kg,
+              },
+              includeWeightKg
+            )
           );
-          savedBoxes.push(boxRes.rows[0]);
         }
       } else {
         const boxRes = await client.query('SELECT * FROM entry_boxes WHERE entry_id = $1', [id]);
@@ -833,6 +854,7 @@ async function syncEntries(req, res, next) {
     const synced = [];
     const conflicts = [];
     const errors = [];
+    const includeWeightKg = await hasEntryBoxWeightColumn();
 
     for (const item of entries) {
       const tempId = item.tempId || `temp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -1108,24 +1130,7 @@ async function syncEntries(req, res, next) {
           // 6. Insert Entry Boxes
           const savedBoxes = [];
           for (const box of validatedBoxes) {
-            const bRes = await client.query(
-              `
-              INSERT INTO entry_boxes (id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id, weight_kg)
-              VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8)
-              RETURNING *;
-              `,
-              [
-                createdEntry.id,
-                box.fish_type_id,
-                box.fish_name,
-                box.box_count,
-                box.mix_percentage,
-                box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== '' ? parseInt(box.fish_count, 10) : null,
-                box.box_group_id ? parseInt(box.box_group_id, 10) : 1,
-                box.weight_kg !== undefined ? box.weight_kg : null,
-              ]
-            );
-            savedBoxes.push(bRes.rows[0]);
+            savedBoxes.push(await insertEntryBox(client, createdEntry.id, box, includeWeightKg));
           }
 
           await recordAuditLog(

@@ -5,6 +5,7 @@ const http = require('http');
 const app = require('./app');
 const db = require('./db');
 const { initRbac } = require('./db/initRbac');
+const { autoHealSchema } = require('./db/schemaPatch');
 
 let server;
 const PORT = 3001;
@@ -64,6 +65,7 @@ async function runTests() {
   }
 
   try {
+    await autoHealSchema();
     await initRbac();
 
     // 1. Health check
@@ -230,6 +232,12 @@ async function runTests() {
       Array.isArray(entry.boxes) && Number(entry.boxes[0]?.weight_kg) === 714.29,
       'Individual box weight_kg persisted in entry_boxes'
     );
+
+    const listEntriesRes = await request('GET', '/entries?limit=10', null, {
+      Authorization: `Bearer ${staffToken}`,
+      'X-Branch-ID': branchId,
+    });
+    assert(listEntriesRes.status === 200 && Array.isArray(listEntriesRes.body.data), 'GET /api/entries succeeds with boxes & weight_kg');
 
     // Test Manual Slip Number Support
     const manualSlipNo = 8000 + Math.floor(Math.random() * 1000);
