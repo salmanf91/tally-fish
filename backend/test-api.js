@@ -148,7 +148,7 @@ async function runTests() {
     assert(newVehicleRes.status === 201 && newVehicleRes.body.data.id, 'Staff on-the-fly quick creation of Vehicle');
     const vehicleId = newVehicleRes.body.data.id;
 
-    // Fetch fish types
+    // Fetch fish types (verify default_rate is hidden from weighbridge staff but kept for billing/admin)
     const fishRes = await request('GET', '/masters/fish-types', null, {
       Authorization: `Bearer ${staffToken}`,
       'X-Branch-ID': branchId,
@@ -156,6 +156,20 @@ async function runTests() {
     const chambanFish = fishRes.body.data.find((f) => f.name === 'CHAMBAN');
     const sardineFish = fishRes.body.data.find((f) => f.name === 'SARDINE');
     assert(!!chambanFish && !!sardineFish, 'Master fish types accessible to branch');
+    assert(
+      chambanFish && !Object.prototype.hasOwnProperty.call(chambanFish, 'default_rate'),
+      'Default rate is hidden from weighbridge operator in fish catalog'
+    );
+
+    const billingFishRes = await request('GET', '/masters/fish-types', null, {
+      Authorization: `Bearer ${billingToken}`,
+      'X-Branch-ID': branchId,
+    });
+    const billingChamban = billingFishRes.body.data.find((f) => f.name === 'CHAMBAN');
+    assert(
+      billingChamban && Object.prototype.hasOwnProperty.call(billingChamban, 'default_rate'),
+      'Default rate is preserved for billing/admin in fish catalog'
+    );
 
     // Staff editing Party, Vehicle, Fish
     const updatedPartyRes = await request(
@@ -196,8 +210,8 @@ async function runTests() {
       ice_water_kg: 100.00,
       c_value: 12.5,
       boxes: [
-        { fish_type_id: chambanFish.id, fish_name: 'CHAMBAN', box_count: 50, mix_percentage: 100 },
-        { fish_type_id: sardineFish.id, fish_name: 'SARDINE', box_count: 20, mix_percentage: 100 },
+        { fish_type_id: chambanFish.id, fish_name: 'CHAMBAN', box_count: 50, mix_percentage: 100, weight_kg: 714.29 },
+        { fish_type_id: sardineFish.id, fish_name: 'SARDINE', box_count: 20, mix_percentage: 100, weight_kg: 285.71 },
       ],
     };
 
@@ -212,6 +226,10 @@ async function runTests() {
     assert(Number(entry.net_kg) === 1000.00, `Net Weight computation: ${entry.net_kg} == 1000.00 (1500 - 400 - 100)`);
     assert(entry.status === 'RATE_PENDING', 'Initial entry status is RATE_PENDING');
     assert(entry.daily_sl_no >= 1, `Isolated daily serial allocated: #${entry.daily_sl_no}`);
+    assert(
+      Array.isArray(entry.boxes) && Number(entry.boxes[0]?.weight_kg) === 714.29,
+      'Individual box weight_kg persisted in entry_boxes'
+    );
 
     // Test Manual Slip Number Support
     const manualSlipNo = 8000 + Math.floor(Math.random() * 1000);

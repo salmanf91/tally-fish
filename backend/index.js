@@ -38,6 +38,7 @@ async function startServer() {
         END $$;
       `);
       await db.query('ALTER TABLE parties ADD COLUMN IF NOT EXISTS whatsapp_no VARCHAR(25)');
+      await db.query('ALTER TABLE entry_boxes ADD COLUMN IF NOT EXISTS weight_kg NUMERIC(12, 2)');
     } catch (patchErr) {
       console.warn('[Database] Schema auto-heal notice for slip numbering / whatsapp_no:', patchErr.message);
     }

@@ -202,6 +202,16 @@ async function createEntry(req, res, next) {
           throw err;
         }
 
+        const parsedWeightKg =
+          box.weight_kg !== undefined && box.weight_kg !== null && box.weight_kg !== ''
+            ? Math.round(Number(box.weight_kg) * 100) / 100
+            : null;
+        if (parsedWeightKg !== null && (isNaN(parsedWeightKg) || parsedWeightKg < 0)) {
+          const err = new Error(`Invalid weight_kg for "${fName || 'fish'}": ${box.weight_kg}`);
+          err.status = 400;
+          throw err;
+        }
+
         validatedBoxes.push({
           fish_type_id: fId,
           fish_name: fName,
@@ -209,6 +219,7 @@ async function createEntry(req, res, next) {
           mix_percentage: parseFloat(box.mix_percentage) || 100.00,
           fish_count: box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== '' ? parseInt(box.fish_count, 10) : null,
           box_group_id: box.box_group_id ? parseInt(box.box_group_id, 10) : 1,
+          weight_kg: parsedWeightKg,
         });
       }
 
@@ -304,9 +315,9 @@ async function createEntry(req, res, next) {
         const boxRes = await client.query(
           `
           INSERT INTO entry_boxes (
-            id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id
+            id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id, weight_kg
           ) VALUES (
-            gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7
+            gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8
           ) RETURNING *;
           `,
           [
@@ -317,6 +328,7 @@ async function createEntry(req, res, next) {
             box.mix_percentage,
             box.fish_count,
             box.box_group_id,
+            box.weight_kg,
           ]
         );
         savedBoxes.push(boxRes.rows[0]);
@@ -387,7 +399,8 @@ async function getEntries(req, res, next) {
                'box_count', eb.box_count,
                'mix_percentage', eb.mix_percentage,
                'fish_count', eb.fish_count,
-               'box_group_id', eb.box_group_id
+               'box_group_id', eb.box_group_id,
+               'weight_kg', eb.weight_kg
              )) FILTER (WHERE eb.id IS NOT NULL), '[]') as boxes
     `;
 
@@ -756,10 +769,15 @@ async function updateEntry(req, res, next) {
             }
           }
 
+          const parsedWeightKg =
+            box.weight_kg !== undefined && box.weight_kg !== null && box.weight_kg !== ''
+              ? Math.round(Number(box.weight_kg) * 100) / 100
+              : null;
+
           const boxRes = await client.query(
             `
-            INSERT INTO entry_boxes (id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id)
-            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7)
+            INSERT INTO entry_boxes (id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id, weight_kg)
+            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8)
             RETURNING *;
             `,
             [
@@ -770,6 +788,7 @@ async function updateEntry(req, res, next) {
               parseFloat(box.mix_percentage) || 100.00,
               box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== '' ? parseInt(box.fish_count, 10) : null,
               box.box_group_id ? parseInt(box.box_group_id, 10) : 1,
+              parsedWeightKg !== null && !isNaN(parsedWeightKg) && parsedWeightKg >= 0 ? parsedWeightKg : null,
             ]
           );
           savedBoxes.push(boxRes.rows[0]);
@@ -996,11 +1015,19 @@ async function syncEntries(req, res, next) {
               }
             }
 
+            const parsedWeightKg =
+              box.weight_kg !== undefined && box.weight_kg !== null && box.weight_kg !== ''
+                ? Math.round(Number(box.weight_kg) * 100) / 100
+                : null;
+
             validatedBoxes.push({
               fish_type_id: fId,
               fish_name: fName,
               box_count: parseInt(box.box_count, 10) || 1,
               mix_percentage: parseFloat(box.mix_percentage) || 100.0,
+              fish_count: box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== '' ? parseInt(box.fish_count, 10) : null,
+              box_group_id: box.box_group_id ? parseInt(box.box_group_id, 10) : 1,
+              weight_kg: parsedWeightKg !== null && !isNaN(parsedWeightKg) && parsedWeightKg >= 0 ? parsedWeightKg : null,
             });
           }
 
@@ -1083,8 +1110,8 @@ async function syncEntries(req, res, next) {
           for (const box of validatedBoxes) {
             const bRes = await client.query(
               `
-              INSERT INTO entry_boxes (id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id)
-              VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7)
+              INSERT INTO entry_boxes (id, entry_id, fish_type_id, fish_name, box_count, mix_percentage, fish_count, box_group_id, weight_kg)
+              VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8)
               RETURNING *;
               `,
               [
@@ -1095,6 +1122,7 @@ async function syncEntries(req, res, next) {
                 box.mix_percentage,
                 box.fish_count !== undefined && box.fish_count !== null && box.fish_count !== '' ? parseInt(box.fish_count, 10) : null,
                 box.box_group_id ? parseInt(box.box_group_id, 10) : 1,
+                box.weight_kg !== undefined ? box.weight_kg : null,
               ]
             );
             savedBoxes.push(bRes.rows[0]);

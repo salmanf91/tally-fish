@@ -154,7 +154,57 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
   const parseEntryLines = (entry) => {
     if (!entry) return [];
 
-    // 1. Try parsing remarks if present (handles grouped fish with counts seamlessly)
+    // 1. Prefer structured entry.boxes when available (preserves saved manual box weight_kg & groups)
+    if (Array.isArray(entry.boxes) && entry.boxes.length > 0) {
+      const groups = {};
+      entry.boxes.forEach((b, idx) => {
+        const gId = b.box_group_id || `box_${b.box_count}_${idx}`;
+        if (!groups[gId]) {
+          groups[gId] = {
+            boxes: String(b.box_count || ''),
+            parts: [],
+          };
+        }
+        groups[gId].parts.push({
+          fish: b.fish_name,
+          pct: b.mix_percentage ? String(b.mix_percentage) : '',
+          c: b.fish_count ? String(b.fish_count) : '',
+          rawWeightKg: b.weight_kg !== undefined && b.weight_kg !== null ? Number(b.weight_kg) : null,
+        });
+      });
+
+      const groupList = Object.values(groups);
+      const totalBoxes = groupList.reduce((sum, g) => sum + (parseInt(g.boxes, 10) || 0), 0);
+      const entryNet = Number(entry.net_kg) || 0;
+
+      return groupList.map((g) => {
+        const bCount = parseInt(g.boxes, 10) || 0;
+        const pCount = g.parts.length;
+        return {
+          boxes: g.boxes,
+          parts: g.parts.map((p) => {
+            const pctVal = p.pct !== '' ? parseFloat(p.pct) : pCount === 1 ? 100 : 0;
+            const autoKg =
+              entryNet > 0 && totalBoxes > 0 && bCount > 0
+                ? Math.round(((entryNet / totalBoxes) * bCount * (pctVal / 100)) * 100) / 100
+                : null;
+            const isManual =
+              p.rawWeightKg !== null &&
+              (autoKg === null || Math.abs(p.rawWeightKg - autoKg) > 0.05);
+
+            return {
+              fish: p.fish,
+              pct: p.pct,
+              c: p.c,
+              weightKg: isManual ? String(p.rawWeightKg) : '',
+              manualWeight: isManual,
+            };
+          }),
+        };
+      });
+    }
+
+    // 2. Fallback: parse remarks string for legacy entries without entry.boxes
     if (entry.remarks && typeof entry.remarks === 'string') {
       const lotStrings = entry.remarks.split(',').map((s) => s.trim()).filter(Boolean);
       const parsedLines = [];
@@ -179,6 +229,8 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
             fish: fish,
             pct: pctMatch ? pctMatch[1] : partItems.length === 1 ? '100' : '',
             c: cMatch ? cMatch[1] : '',
+            weightKg: '',
+            manualWeight: false,
           };
         });
 
@@ -191,26 +243,6 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
       if (parsedLines.length > 0) {
         return parsedLines;
       }
-    }
-
-    // 2. Fallback: Group by box_group_id if present in entry.boxes
-    if (Array.isArray(entry.boxes) && entry.boxes.length > 0) {
-      const groups = {};
-      entry.boxes.forEach((b, idx) => {
-        const gId = b.box_group_id || `box_${b.box_count}_${idx}`;
-        if (!groups[gId]) {
-          groups[gId] = {
-            boxes: String(b.box_count || ''),
-            parts: [],
-          };
-        }
-        groups[gId].parts.push({
-          fish: b.fish_name,
-          pct: b.mix_percentage ? String(b.mix_percentage) : '',
-          c: b.fish_count ? String(b.fish_count) : '',
-        });
-      });
-      return Object.values(groups);
     }
 
     return [];
@@ -453,6 +485,24 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
   const netWeight = loadedVal - emptyVal - iceVal;
   const weightsValid = loadedVal > 0 && emptyVal > 0 && emptyVal < loadedVal && netWeight >= 0;
 
+  // Total box count & average box weight: (netWeight / totalBoxCount) * individualBoxCount
+  const totalBoxCount = useMemo(() => {
+    return lines.reduce((sum, l) => sum + (parseInt(l.boxes, 10) || 0), 0);
+  }, [lines]);
+
+  const avgBoxWeight = useMemo(() => {
+    if (!weightsValid || totalBoxCount <= 0) return null;
+    return netWeight / totalBoxCount;
+  }, [weightsValid, netWeight, totalBoxCount]);
+
+  const computeAutoPartWeight = (boxesStr, pctStr, partsLen) => {
+    const bCount = parseInt(boxesStr, 10) || 0;
+    if (avgBoxWeight === null || bCount <= 0) return null;
+    const pctVal = pctStr !== '' ? parseFloat(pctStr) || 0 : partsLen === 1 ? 100 : 0;
+    if (pctVal <= 0) return null;
+    return Math.round(avgBoxWeight * bCount * (pctVal / 100) * 100) / 100;
+  };
+
   // Filter parties by search
   const filteredParties = useMemo(() => {
     const q = partySearch.trim().toUpperCase();
@@ -497,7 +547,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
           if (idx !== targetIdx) return line;
           return {
             ...line,
-            parts: [...line.parts, { fish: fishName, pct: '', c: '' }],
+            parts: [...line.parts, { fish: fishName, pct: '', c: '', weightKg: '', manualWeight: false }],
           };
         })
       );
@@ -505,7 +555,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
       // Add as standalone box line immutably - default single species pct to 100
       setLines((prev) => [
         ...prev,
-        { boxes: '', parts: [{ fish: fishName, pct: '100', c: '' }] },
+        { boxes: '', parts: [{ fish: fishName, pct: '100', c: '', weightKg: '', manualWeight: false }] },
       ]);
     }
   };
@@ -541,6 +591,38 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
           ...line,
           parts: line.parts.map((part, pIdx) =>
             pIdx === partIdx ? { ...part, c: clean } : part
+          ),
+        };
+      })
+    );
+  };
+
+  const handleUpdatePartWeight = (lineIdx, partIdx, rawWeight) => {
+    setLines((prev) =>
+      prev.map((line, idx) => {
+        if (idx !== lineIdx) return line;
+        return {
+          ...line,
+          parts: line.parts.map((part, pIdx) =>
+            pIdx === partIdx
+              ? { ...part, weightKg: rawWeight, manualWeight: true }
+              : part
+          ),
+        };
+      })
+    );
+  };
+
+  const handleResetPartWeight = (lineIdx, partIdx) => {
+    setLines((prev) =>
+      prev.map((line, idx) => {
+        if (idx !== lineIdx) return line;
+        return {
+          ...line,
+          parts: line.parts.map((part, pIdx) =>
+            pIdx === partIdx
+              ? { ...part, weightKg: '', manualWeight: false }
+              : part
           ),
         };
       })
@@ -612,17 +694,23 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
     setSubmitting(true);
     setErrorMessage('');
 
-    // Flatten box lot lines for backend schema with box_group_id and fish_count
+    // Flatten box lot lines for backend schema with box_group_id, fish_count, and weight_kg
     const boxesPayload = [];
     lines.forEach((l, lotIdx) => {
       const bCount = parseInt(l.boxes, 10) || 1;
       l.parts.forEach((p) => {
+        const autoKg = computeAutoPartWeight(l.boxes, p.pct, l.parts.length);
+        const resolvedWeight =
+          p.manualWeight && p.weightKg !== '' && !isNaN(parseFloat(p.weightKg))
+            ? Math.round(parseFloat(p.weightKg) * 100) / 100
+            : autoKg;
         boxesPayload.push({
           fish_name: p.fish,
           box_count: bCount,
           mix_percentage: parseFloat(p.pct) || 100,
           fish_count: p.c ? parseInt(p.c, 10) : null,
           box_group_id: lotIdx + 1,
+          weight_kg: resolvedWeight !== null && resolvedWeight >= 0 ? resolvedWeight : null,
         });
       });
     });
@@ -968,14 +1056,136 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
           )}
         </div>
 
-        {/* 2. Fish & Remarks Entry */}
+        {/* 2. Weights & Net Weight Section (above Fish & Remarks) */}
+        <div className="space-y-3">
+          {/* Gross, Tare, Ice/Water Cards with Direct Keyboard Entry */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Loaded */}
+            <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
+                Loaded (kg) *
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                maxLength={10}
+                placeholder="0"
+                value={grossLoaded}
+                onChange={(e) => setGrossLoaded(e.target.value)}
+                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            {/* Empty */}
+            <div className="light-card p-3.5 rounded-2xl border border-blue-200 bg-blue-50/40 focus-within:ring-2 focus-within:ring-blue-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block mb-1">
+                Empty Tare (kg) *
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                maxLength={10}
+                placeholder="0"
+                value={emptyTare}
+                onChange={(e) => setEmptyTare(e.target.value)}
+                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            {/* Ice / Water (Identical style to Loaded box) */}
+            <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
+                Ice / Water Deduction (kg)
+              </label>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                maxLength={10}
+                placeholder=""
+                value={iceWater}
+                onChange={(e) => setIceWater(e.target.value)}
+                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          {/* Calculated Net Weight Card */}
+          <div
+            className={`p-4 rounded-2xl border transition-all ${
+              weightsValid
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                : (emptyVal >= loadedVal && loadedVal > 0) || (loadedVal > 0 && emptyVal > 0 && netWeight < 0)
+                ? 'bg-rose-50 border-rose-300 text-rose-900'
+                : 'bg-slate-100 border-slate-200 text-slate-700'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider opacity-80">
+                  Net Weight (Calculated)
+                </div>
+                <div className="font-mono text-xs opacity-75 mt-0.5">
+                  {Number(loadedVal).toLocaleString()} − {Number(emptyVal).toLocaleString()} − {Number(iceVal).toLocaleString()}
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="font-mono font-black text-2xl">
+                  {loadedVal > 0 || emptyVal > 0 ? Number(netWeight).toLocaleString() : '0'}
+                </span>
+                <span className="text-xs font-semibold ml-1">kg</span>
+              </div>
+            </div>
+
+            {/* Validation message */}
+            <div className="text-[11px] font-semibold mt-2 pt-2 border-t border-slate-200/50">
+              {emptyVal >= loadedVal && loadedVal > 0 ? (
+                <span className="text-rose-700">✗ Empty tare cannot be greater than or equal to loaded weight</span>
+              ) : loadedVal > 0 && emptyVal > 0 && netWeight < 0 ? (
+                <span className="text-rose-700">✗ Net weight cannot be negative (ice deduction exceeds payload)</span>
+              ) : weightsValid ? (
+                <span className="text-emerald-700">✓ Valid net weight: {Number(netWeight).toLocaleString()} kg</span>
+              ) : (
+                <span>Enter loaded and empty weights</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Fish & Remarks Entry */}
         <div className="light-card p-4 rounded-2xl space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               2. Fish &amp; Remarks · Required
             </label>
-            <span className="text-[11px] text-slate-400">Boxes &amp; Mix %</span>
+            <span className="text-[11px] text-slate-400">Boxes, Mix % &amp; Box Wt</span>
           </div>
+
+          {/* Average Box Weight Summary (just before individual box entries) */}
+          {lines.length > 0 && (
+            <div className="p-2.5 sm:px-3 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                  Avg Box Weight:
+                </span>
+                <span className="font-mono font-black text-amber-950">
+                  {avgBoxWeight !== null ? `${avgBoxWeight.toFixed(2)} kg / box` : '— kg / box'}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-amber-800">
+                {avgBoxWeight !== null
+                  ? `${Number(netWeight).toLocaleString()} kg ÷ ${totalBoxCount} boxes`
+                  : totalBoxCount > 0
+                  ? `${totalBoxCount} boxes (enter Net Weight above)`
+                  : 'Enter box counts to calculate'}
+              </span>
+            </div>
+          )}
 
           {/* Box Header columns */}
           {lines.length > 0 && (
@@ -995,79 +1205,135 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               const hasAnyPct = line.parts.some((p) => p.pct !== '' && !isNaN(parseFloat(p.pct)));
               const isOver = totalPct > 100;
               const isComplete = totalPct === 100;
+              const lineBoxCount = parseInt(line.boxes, 10) || 0;
 
               return (
                 <div key={li} className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  {line.parts.map((part, pi) => (
-                    <div key={pi} className="flex items-center gap-1.5 sm:gap-2">
-                      <div className="flex items-center gap-1 flex-1 min-w-[70px]">
-                        <span className="text-xs font-bold text-slate-900 truncate">
-                          {part.fish}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditFish(li, pi, part.fish)}
-                          className="p-1 text-slate-400 hover:text-amber-600 rounded transition-colors shrink-0"
-                          title="Edit fish species name"
-                        >
-                          <Edit2 className="w-3 h-3 text-slate-400 hover:text-amber-600" />
-                        </button>
+                  {line.parts.map((part, pi) => {
+                    const autoWeight = computeAutoPartWeight(line.boxes, part.pct, line.parts.length);
+                    const displayedWeight = part.manualWeight
+                      ? part.weightKg
+                      : autoWeight !== null
+                      ? String(autoWeight)
+                      : '';
+                    const pctVal = part.pct !== '' ? parseFloat(part.pct) || 0 : line.parts.length === 1 ? 100 : 0;
+                    const effectiveBoxes = lineBoxCount > 0 ? Math.round(lineBoxCount * (pctVal / 100) * 100) / 100 : 0;
+
+                    return (
+                      <div key={pi} className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
+                          <div className="flex items-center gap-1 flex-1 min-w-[70px]">
+                            <span className="text-xs font-bold text-slate-900 truncate">
+                              {part.fish}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditFish(li, pi, part.fish)}
+                              className="p-1 text-slate-400 hover:text-amber-600 rounded transition-colors shrink-0"
+                              title="Edit fish species name"
+                            >
+                              <Edit2 className="w-3 h-3 text-slate-400 hover:text-amber-600" />
+                            </button>
+                          </div>
+
+                          {/* Boxes count (only first part displays box count) */}
+                          {pi === 0 ? (
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={5}
+                              placeholder="0"
+                              value={line.boxes}
+                              onChange={(e) => handleUpdateBoxCount(li, e.target.value)}
+                              className="w-12 sm:w-14 bg-white border border-slate-300 rounded-lg py-1.5 text-center font-mono font-bold text-xs text-slate-900"
+                            />
+                          ) : (
+                            <span className="w-12 sm:w-14 text-center text-[9px] sm:text-[10px] text-slate-400 font-medium truncate">
+                              same box
+                            </span>
+                          )}
+
+                          {/* Mix % */}
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={3}
+                            placeholder="%"
+                            value={part.pct}
+                            onChange={(e) => handleUpdatePartPct(li, pi, e.target.value)}
+                            className={`w-11 sm:w-12 border rounded-lg py-1.5 text-center font-mono font-bold text-xs ${
+                              isOver ? 'bg-rose-50 border-rose-400 text-rose-900' : 'bg-white border-slate-300 text-slate-900'
+                            }`}
+                          />
+
+                          {/* Count / C value */}
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={5}
+                            placeholder="0"
+                            value={part.c}
+                            onChange={(e) => handleUpdatePartCount(li, pi, e.target.value)}
+                            className="w-12 sm:w-14 bg-white border border-slate-300 rounded-lg py-1.5 text-center font-mono font-bold text-xs text-slate-900"
+                          />
+
+                          {/* Remove button */}
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePart(li, pi)}
+                            className="w-5 sm:w-6 text-slate-400 hover:text-rose-600 text-sm font-bold flex items-center justify-center"
+                          >
+                            ×
+                          </button>
+                        </div>
+
+                        {/* Calculated Box Weight: (Net Weight / Total Boxes) * Individual Box Count (Manually Editable) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pl-2 pr-1 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]">
+                          <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
+                            <span className="font-bold text-slate-600">Box Weight:</span>
+                            {avgBoxWeight !== null && effectiveBoxes > 0 ? (
+                              <span className="font-mono text-[10px] text-slate-400 truncate">
+                                ({Number(netWeight).toLocaleString()} ÷ {totalBoxCount}) × {effectiveBoxes}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">Auto from net &amp; boxes</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {part.manualWeight && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetPartWeight(li, pi)}
+                                className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 text-[10px] font-bold transition-colors"
+                                title="Reset to automatic formula calculation"
+                              >
+                                Manual · Auto
+                              </button>
+                            )}
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              step="any"
+                              min="0"
+                              maxLength={10}
+                              placeholder="0"
+                              value={displayedWeight}
+                              onChange={(e) => handleUpdatePartWeight(li, pi, e.target.value)}
+                              className={`w-20 sm:w-24 border rounded-lg px-2 py-1 text-right font-mono font-bold text-xs focus:outline-none focus:ring-1 focus:ring-amber-500 ${
+                                part.manualWeight
+                                  ? 'bg-amber-50/60 border-amber-300 text-amber-950'
+                                  : 'bg-slate-50 border-slate-300 text-slate-900'
+                              }`}
+                            />
+                            <span className="text-[10px] font-semibold text-slate-500">kg</span>
+                          </div>
+                        </div>
                       </div>
-
-                      {/* Boxes count (only first part displays box count) */}
-                      {pi === 0 ? (
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          maxLength={5}
-                          placeholder="0"
-                          value={line.boxes}
-                          onChange={(e) => handleUpdateBoxCount(li, e.target.value)}
-                          className="w-12 sm:w-14 bg-white border border-slate-300 rounded-lg py-1.5 text-center font-mono font-bold text-xs text-slate-900"
-                        />
-                      ) : (
-                        <span className="w-12 sm:w-14 text-center text-[9px] sm:text-[10px] text-slate-400 font-medium truncate">
-                          same box
-                        </span>
-                      )}
-
-                      {/* Mix % */}
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={3}
-                        placeholder="%"
-                        value={part.pct}
-                        onChange={(e) => handleUpdatePartPct(li, pi, e.target.value)}
-                        className={`w-11 sm:w-12 border rounded-lg py-1.5 text-center font-mono font-bold text-xs ${
-                          isOver ? 'bg-rose-50 border-rose-400 text-rose-900' : 'bg-white border-slate-300 text-slate-900'
-                        }`}
-                      />
-
-                      {/* Count / C value */}
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={5}
-                        placeholder="0"
-                        value={part.c}
-                        onChange={(e) => handleUpdatePartCount(li, pi, e.target.value)}
-                        className="w-12 sm:w-14 bg-white border border-slate-300 rounded-lg py-1.5 text-center font-mono font-bold text-xs text-slate-900"
-                      />
-
-                      {/* Remove button */}
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePart(li, pi)}
-                        className="w-5 sm:w-6 text-slate-400 hover:text-rose-600 text-sm font-bold flex items-center justify-center"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   <div className="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px]">
                     {isOver ? (
@@ -1220,104 +1486,6 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
             </p>
           </div>
         </div>
-
-        {/* Gross, Tare, Ice/Water Cards with Direct Keyboard Entry */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {/* Loaded */}
-        <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
-            Loaded (kg) *
-          </label>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            maxLength={10}
-            placeholder="0"
-            value={grossLoaded}
-            onChange={(e) => setGrossLoaded(e.target.value)}
-            className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
-          />
-        </div>
-
-        {/* Empty */}
-        <div className="light-card p-3.5 rounded-2xl border border-blue-200 bg-blue-50/40 focus-within:ring-2 focus-within:ring-blue-400">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block mb-1">
-            Empty Tare (kg) *
-          </label>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            maxLength={10}
-            placeholder="0"
-            value={emptyTare}
-            onChange={(e) => setEmptyTare(e.target.value)}
-            className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
-          />
-        </div>
-
-        {/* Ice / Water (Identical style to Loaded box) */}
-        <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
-          <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
-            Ice / Water Deduction (kg)
-          </label>
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            maxLength={10}
-            placeholder=""
-            value={iceWater}
-            onChange={(e) => setIceWater(e.target.value)}
-            className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
-          />
-        </div>
-      </div>
-
-      {/* Calculated Net Weight Card */}
-      <div
-        className={`p-4 rounded-2xl border transition-all ${
-          weightsValid
-            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-            : (emptyVal >= loadedVal && loadedVal > 0) || (loadedVal > 0 && emptyVal > 0 && netWeight < 0)
-            ? 'bg-rose-50 border-rose-300 text-rose-900'
-            : 'bg-slate-100 border-slate-200 text-slate-700'
-          }`}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wider opacity-80">
-              Net Weight (Calculated)
-            </div>
-            <div className="font-mono text-xs opacity-75 mt-0.5">
-              {Number(loadedVal).toLocaleString()} − {Number(emptyVal).toLocaleString()} − {Number(iceVal).toLocaleString()}
-            </div>
-          </div>
-          <div className="text-right">
-            <span className="font-mono font-black text-2xl">
-              {loadedVal > 0 || emptyVal > 0 ? Number(netWeight).toLocaleString() : '0'}
-            </span>
-            <span className="text-xs font-semibold ml-1">kg</span>
-          </div>
-        </div>
-
-        {/* Validation message */}
-        <div className="text-[11px] font-semibold mt-2 pt-2 border-t border-slate-200/50">
-          {emptyVal >= loadedVal && loadedVal > 0 ? (
-            <span className="text-rose-700">✗ Empty tare cannot be greater than or equal to loaded weight</span>
-          ) : loadedVal > 0 && emptyVal > 0 && netWeight < 0 ? (
-            <span className="text-rose-700">✗ Net weight cannot be negative (ice deduction exceeds payload)</span>
-          ) : weightsValid ? (
-            <span className="text-emerald-700">✓ Valid net weight: {Number(netWeight).toLocaleString()} kg</span>
-          ) : (
-            <span>Enter loaded and empty weights</span>
-          )}
-        </div>
-      </div>
 
       {/* Validation Feedback before Submit */}
       {(!partySearch.trim() || !vehicleNo.trim() || !boxesValid || !weightsValid) && (
