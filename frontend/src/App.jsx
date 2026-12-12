@@ -201,7 +201,7 @@ function MainApp() {
         />
       )}
 
-      {activeTab === 'masters' && <MastersView />}
+      {activeTab === 'masters' && currentRole !== 'staffAdmin' && <MastersView />}
 
       {activeTab === 'notifications' && <NotificationsView />}
 

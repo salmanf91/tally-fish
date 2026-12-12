@@ -4,6 +4,7 @@
 const http = require('http');
 const app = require('./app');
 const db = require('./db');
+const { initRbac } = require('./db/initRbac');
 
 let server;
 const PORT = 3001;
@@ -63,6 +64,8 @@ async function runTests() {
   }
 
   try {
+    await initRbac();
+
     // 1. Health check
     const health = await request('GET', '/health');
     assert(health.status === 200 && health.body.status === 'ok', 'API Health Check');
@@ -84,6 +87,11 @@ async function runTests() {
     const staffToken = staffLogin.body.token;
     const branchId = staffLogin.body.branches[0].branch_id;
     assert(!!branchId, `Resolved active Branch ID for staff & admin: ${branchId}`);
+    const staffPerms = staffLogin.body.branches[0].permissions || [];
+    assert(
+      !staffPerms.includes('masters:view') && !staffPerms.includes('masters:manage'),
+      'Staff role does not include Masters page permissions (masters:view / masters:manage)'
+    );
 
     // Valid BillingAdmin Login
     const billingLogin = await request('POST', '/auth/login', { username: 'billing_user', pin: '2222' });
