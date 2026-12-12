@@ -3,14 +3,9 @@
 exports.shorthands = undefined;
 
 exports.up = (pgm) => {
-  pgm.addColumn('entry_boxes', {
-    weight_kg: {
-      type: 'numeric(12, 2)',
-      notNull: false,
-    },
-  });
+  pgm.sql('ALTER TABLE entry_boxes ADD COLUMN IF NOT EXISTS weight_kg NUMERIC(12, 2);');
 };
 
 exports.down = (pgm) => {
-  pgm.dropColumn('entry_boxes', 'weight_kg');
+  pgm.sql('ALTER TABLE entry_boxes DROP COLUMN IF EXISTS weight_kg;');
 };
