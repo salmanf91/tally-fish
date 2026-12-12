@@ -35,6 +35,7 @@ function MainApp() {
   const [editingEntry, setEditingEntry] = useState(null);
   const [lockedModalEntry, setLockedModalEntry] = useState(null);
   const [selectedRateEntryId, setSelectedRateEntryId] = useState(null);
+  const [rateReturnTab, setRateReturnTab] = useState(null);
 
   // Set default tab based on the user's role upon login
   useEffect(() => {
@@ -105,6 +106,7 @@ function MainApp() {
           onViewLockedEntry={(entry) => setLockedModalEntry(entry)}
           onNavigateToRates={(id) => {
             setSelectedRateEntryId(id || null);
+            setRateReturnTab('today');
             setActiveTab('rates');
           }}
         />
@@ -142,6 +144,7 @@ function MainApp() {
         <StatementView
           onNavigateToRates={(id) => {
             setSelectedRateEntryId(id || null);
+            setRateReturnTab('statement');
             setActiveTab('rates');
           }}
           onNewEntry={() => {
@@ -158,9 +161,15 @@ function MainApp() {
       {activeTab === 'rates' && (
         <RatesView
           initialEntryId={selectedRateEntryId}
-          onDone={() => {
+          onDone={(reason = 'saved') => {
             setSelectedRateEntryId(null);
-            if (currentRole === 'billingAdmin') {
+            if (rateReturnTab) {
+              const target = rateReturnTab;
+              setRateReturnTab(null);
+              setActiveTab(target);
+            } else if (reason === 'back') {
+              setActiveTab(currentRole === 'billingAdmin' ? 'billing' : 'statement');
+            } else if (currentRole === 'billingAdmin') {
               setActiveTab('billing');
             } else if (currentRole === 'owner') {
               setActiveTab('rates');
@@ -178,6 +187,7 @@ function MainApp() {
         <BillingView
           onEditRates={(id) => {
             setSelectedRateEntryId(id);
+            setRateReturnTab('billing');
             setActiveTab('rates');
           }}
           onNewEntry={() => {

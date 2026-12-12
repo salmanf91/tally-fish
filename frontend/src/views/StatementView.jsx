@@ -24,18 +24,10 @@ import {
 } from 'lucide-react';
 import { useBranch } from '../context/BranchContext';
 import { useAuth } from '../context/AuthContext';
+import { useParties } from '../hooks/useMasters';
 import { api } from '../services/api';
 import { getOfflineRateFixes } from '../services/db';
-
-const CLIENT_PHONES = {
-  AMR: '+91 98450 10001',
-  RMS: '+91 98450 10002',
-  'M RISHAN': '+91 98450 10003',
-  PAM: '+91 98450 10004',
-  AG: '+91 98450 10005',
-  SUFAID: '+91 98450 10006',
-  'M HANEEF': '+91 98450 10007',
-};
+import { exportStatementToExcel, formatSlipLabel } from '../utils/exportReports';
 
 // Reconstruct grouped box lots for display & exports
 export function getEntryLots(entry) {
@@ -253,10 +245,21 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
   // WhatsApp Share Modal state
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [shareParty, setShareParty] = useState('');
-  const [shareFormat, setShareFormat] = useState('Excel');
+  const [shareEntry, setShareEntry] = useState(null); // When set, shares a specific slip rate grid
   const [sharePhone, setSharePhone] = useState('');
   const [toastMessage, setToastMessage] = useState('');
   const [offlineRateFixes, setOfflineRateFixes] = useState([]);
+
+  // Fetch party masters to auto-pull WhatsApp numbers
+  const { data: partiesList = [] } = useParties(activeBranchId);
+
+  const getClientWhatsapp = (partyName) => {
+    if (!partyName || !Array.isArray(partiesList)) return '';
+    const matched = partiesList.find(
+      (p) => p.name && p.name.trim().toUpperCase() === partyName.trim().toUpperCase()
+    );
+    return matched?.whatsapp_no || matched?.phone || '';
+  };
 
   // Load offline rate fixes from IndexedDB
   useEffect(() => {
@@ -376,76 +379,95 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     } else if (preset === '7days') {
       const past = new Date(today);
       past.setDate(past.getDate() - 6);
-      setFromDate(past.toISOString().split('T')[0]);
-      setToDate(today.toISOString().split('T')[0]);
+      setFromDate(getLocalDateString(past));
+      setToDate(getLocalDateString(today));
+    } else if (preset === 'month') {
+      const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+      setFromDate(getLocalDateString(firstOfMonth));
+      setToDate(getLocalDateString(today));
     }
   };
 
-  // WhatsApp / Share Message generation
+  // WhatsApp / Share Message generation (no "Daily rate statement", no "Report attached", includes Ice kg)
   const whatsappMessage = useMemo(() => {
     const isSingleDay = fromDate === toDate;
     const dateLabel = isSingleDay ? `Date: ${fromDate}` : `Period: ${fromDate} to ${toDate}`;
 
-    if (!shareParty) {
-      let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nProcurement Statement · ${dateLabel}\nBranch: ${activeBranch?.branch_name || 'Ullal'}\n\n`;
-      let totalNet = 0;
-      filteredEntries.forEach((e, idx) => {
-        totalNet += parseFloat(e.net_kg) || 0;
-        msg += `${idx + 1}) ${e.party_name} · ${e.vehicle_no || 'No Vehicle'} · ${Number(e.net_kg).toLocaleString()} kg\n`;
-        const lots = getEntryLots(e);
-        if (e.status === 'RATE_PENDING' || lots.length === 0) {
-          msg += `   Rates: Rate Pending\n\n`;
-        } else {
-          lots.forEach((lot) => {
-            const pStr = lot.parts
-              .map((p) => `${p.fish}${lot.isMixed ? ` (${p.pct}%)` : ''} ₹${p.rate !== null && p.rate !== undefined ? p.rate : '—'}`)
-              .join(', ');
-            msg += `   ${lot.box_count} Box${lot.box_count > 1 ? 'es' : ''}: ${pStr}${
-              lot.isMixed && lot.avgRate ? ` (Avg: ₹${lot.avgRate}/kg)` : ''
-            }\n`;
-          });
-          msg += '\n';
-        }
-      });
-      msg += `Total slips: ${filteredEntries.length}\nTotal net: ${Number(totalNet).toLocaleString()} kg\nFormat: ${shareFormat}`;
-      return msg;
-    }
+    const formatSlipLine = (entry, idx, includeParty = false) => {
+      const slipPrefix = entry.daily_sl_no ? `${formatSlipLabel(entry)} · ` : '';
+      const partyPrefix = includeParty ? `${entry.party_name} · ` : '';
+      const iceVal = Number(entry.ice_water_kg || 0).toLocaleString();
+      const netVal = Number(entry.net_kg || 0).toLocaleString();
+      let block = `${idx + 1}) ${partyPrefix}${slipPrefix}${entry.vehicle_no || 'No Vehicle'} · Ice: ${iceVal} kg · Net: ${netVal} kg\n`;
 
-    const partyEntries = allEntries.filter((e) => {
-      const d = e.entry_date ? e.entry_date.split('T')[0] : '';
-      return e.party_name === shareParty && d >= fromDate && d <= toDate;
-    });
-
-    let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nDaily rate statement · ${dateLabel}\nParty: ${shareParty}\n\n`;
-    let partyTotalNet = 0;
-
-    partyEntries.forEach((e, idx) => {
-      partyTotalNet += parseFloat(e.net_kg) || 0;
-      msg += `${idx + 1}) ${e.vehicle_no || 'No Vehicle'} · ${Number(e.net_kg).toLocaleString()} kg\n`;
-      const lots = getEntryLots(e);
-      if (e.status === 'RATE_PENDING' || lots.length === 0) {
-        msg += `   Rates: Rate Pending\n\n`;
+      const lots = getEntryLots(entry);
+      if (entry.status === 'RATE_PENDING' || lots.length === 0) {
+        block += `   Rates: Rate Pending\n\n`;
       } else {
         lots.forEach((lot) => {
           const pStr = lot.parts
             .map((p) => `${p.fish}${lot.isMixed ? ` (${p.pct}%)` : ''} ₹${p.rate !== null && p.rate !== undefined ? p.rate : '—'}`)
             .join(', ');
-          msg += `   ${lot.box_count} Box${lot.box_count > 1 ? 'es' : ''}: ${pStr}${
+          block += `   ${lot.box_count} Box${lot.box_count > 1 ? 'es' : ''}: ${pStr}${
             lot.isMixed && lot.avgRate ? ` (Avg: ₹${lot.avgRate}/kg)` : ''
           }\n`;
         });
-        msg += '\n';
+        block += '\n';
       }
+      return block;
+    };
+
+    if (shareEntry) {
+      const entryDateStr = shareEntry.entry_date ? shareEntry.entry_date.split('T')[0] : fromDate;
+      let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nDate: ${entryDateStr}\nParty: ${shareEntry.party_name}\n\n`;
+      msg += formatSlipLine(shareEntry, 0, false);
+      msg += `Total ice: ${Number(shareEntry.ice_water_kg || 0).toLocaleString()} kg\n`;
+      msg += `Total net: ${Number(shareEntry.net_kg || 0).toLocaleString()} kg`;
+      return msg;
+    }
+
+    if (!shareParty) {
+      let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nProcurement Statement · ${dateLabel}\nBranch: ${activeBranch?.branch_name || 'Ullal'}\n\n`;
+      let totalIce = 0;
+      let totalNet = 0;
+      filteredEntries.forEach((e, idx) => {
+        totalIce += parseFloat(e.ice_water_kg) || 0;
+        totalNet += parseFloat(e.net_kg) || 0;
+        msg += formatSlipLine(e, idx, true);
+      });
+      msg += `Total slips: ${filteredEntries.length}\nTotal ice: ${Number(totalIce).toLocaleString()} kg\nTotal net: ${Number(totalNet).toLocaleString()} kg`;
+      return msg;
+    }
+
+    const partyEntries = combinedEntries.filter((e) => {
+      const d = e.entry_date ? e.entry_date.split('T')[0] : '';
+      return e.party_name === shareParty && d >= fromDate && d <= toDate;
     });
 
-    msg += `Total net: ${Number(partyTotalNet).toLocaleString()} kg\nReport attached (${shareFormat}).`;
-    return msg;
-  }, [shareParty, fromDate, toDate, allEntries, filteredEntries, shareFormat, activeBranch]);
+    let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\n${dateLabel}\nParty: ${shareParty}\n\n`;
+    let partyTotalIce = 0;
+    let partyTotalNet = 0;
 
-  const handleOpenShare = () => {
-    const defaultParty = selectedParty || partiesInEntries[0] || '';
-    setShareParty(defaultParty);
-    setSharePhone(CLIENT_PHONES[defaultParty] || '');
+    partyEntries.forEach((e, idx) => {
+      partyTotalIce += parseFloat(e.ice_water_kg) || 0;
+      partyTotalNet += parseFloat(e.net_kg) || 0;
+      msg += formatSlipLine(e, idx, false);
+    });
+
+    msg += `Total ice: ${Number(partyTotalIce).toLocaleString()} kg\nTotal net: ${Number(partyTotalNet).toLocaleString()} kg`;
+    return msg;
+  }, [shareEntry, shareParty, fromDate, toDate, combinedEntries, filteredEntries, activeBranch]);
+
+  const handleOpenShare = (targetPartyOverride = null, targetEntry = null) => {
+    const resolvedParty = targetEntry
+      ? targetEntry.party_name
+      : targetPartyOverride !== null
+      ? targetPartyOverride
+      : selectedParty || partiesInEntries[0] || '';
+
+    setShareEntry(targetEntry);
+    setShareParty(resolvedParty);
+    setSharePhone(getClientWhatsapp(resolvedParty));
     setShareModalOpen(true);
   };
 
@@ -479,144 +501,6 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     }
   };
 
-  const generateCSVContent = () => {
-    if (filteredEntries.length === 0) return '';
-
-    const headers = [
-      'SL No',
-      'Date',
-      'Slip No',
-      'Party Name',
-      'Vehicle No',
-      'Gross Loaded (kg)',
-      'Empty Tare (kg)',
-      'Ice Deduction (kg)',
-      'Net Weight (kg)',
-      'Remarks / Box Mix',
-      'Rate Details (₹/kg)',
-      'Status',
-    ];
-
-    const escapeCSV = (val) => {
-      if (val === null || val === undefined) return '""';
-      const str = String(val).replace(/"/g, '""');
-      return `"${str}"`;
-    };
-
-    const rows = filteredEntries.map((e, idx) => {
-      const lots = getEntryLots(e);
-      let rateDetails = 'Rate Pending';
-      if (e.status !== 'RATE_PENDING' && lots.length > 0) {
-        rateDetails = lots
-          .map((lot) => {
-            const partsStr = lot.parts
-              .map(
-                (p) =>
-                  `${p.fish}${lot.isMixed ? ` (${p.pct}%)` : ''}: ₹${
-                    p.rate !== null && p.rate !== undefined ? p.rate : '—'
-                  }`
-              )
-              .join(', ');
-            return `${lot.box_count} Box${lot.box_count > 1 ? 'es' : ''} [${partsStr}${
-              lot.isMixed && lot.avgRate ? ` | Avg: ₹${lot.avgRate}/kg` : ''
-            }]`;
-          })
-          .join('; ');
-      }
-
-      const dateStr = e.entry_date ? e.entry_date.split('T')[0] : '';
-
-      return [
-        idx + 1,
-        escapeCSV(dateStr),
-        escapeCSV(
-          e.daily_sl_no ? `SL-${String(e.daily_sl_no).padStart(3, '0')}` : e.slip_no || `SL-${idx + 1}`
-        ),
-        escapeCSV(e.party_name),
-        escapeCSV(e.vehicle_no || ''),
-        parseFloat(e.gross_loaded_kg) || 0,
-        parseFloat(e.empty_tare_kg) || 0,
-        parseFloat(e.ice_water_kg) || 0,
-        parseFloat(e.net_kg) || 0,
-        escapeCSV(e.remarks || ''),
-        escapeCSV(rateDetails),
-        escapeCSV(e.status || ''),
-      ].join(',');
-    });
-
-    const totalGross = filteredEntries.reduce((s, e) => s + (parseFloat(e.gross_loaded_kg) || 0), 0);
-    const totalTare = filteredEntries.reduce((s, e) => s + (parseFloat(e.empty_tare_kg) || 0), 0);
-    const totalIce = filteredEntries.reduce((s, e) => s + (parseFloat(e.ice_water_kg) || 0), 0);
-    const totalNet = filteredEntries.reduce((s, e) => s + (parseFloat(e.net_kg) || 0), 0);
-
-    const totalsRow = [
-      'TOTAL',
-      '',
-      '',
-      '',
-      '',
-      totalGross.toFixed(2),
-      totalTare.toFixed(2),
-      totalIce.toFixed(2),
-      totalNet.toFixed(2),
-      '',
-      '',
-      '',
-    ].join(',');
-
-    return '\uFEFF' + [headers.join(','), ...rows, totalsRow].join('\r\n');
-  };
-
-  const handleShare = async () => {
-    if (filteredEntries.length === 0) {
-      setToastMessage('No entries to share');
-      setTimeout(() => setToastMessage(''), 3000);
-      return;
-    }
-
-    const branchName = activeBranch?.branch_name || 'Ullal';
-    const dateRangeLabel = fromDate === toDate ? fromDate : `${fromDate} to ${toDate}`;
-    const title = `Daily Statement - ${branchName} (${dateRangeLabel})`;
-
-    if (navigator.share) {
-      try {
-        const csvContent = generateCSVContent();
-        const branchCode = (activeBranch?.branch_code || 'BRANCH').toUpperCase();
-        const fileName = `Statement_${branchCode}_${fromDate}_to_${toDate}.csv`;
-        const file = new File([csvContent], fileName, { type: 'text/csv' });
-
-        // If platform supports sharing files (e.g. mobile share sheet)
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            title,
-            text: whatsappMessage,
-            files: [file],
-          });
-          setToastMessage('Statement & Excel file shared successfully!');
-          setTimeout(() => setToastMessage(''), 3000);
-          return;
-        }
-
-        // Text fallback for browsers without file share support
-        await navigator.share({
-          title,
-          text: whatsappMessage,
-        });
-        setToastMessage('Statement summary shared successfully');
-        setTimeout(() => setToastMessage(''), 3000);
-        return;
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          console.warn('[Statement] navigator.share error:', err);
-        } else {
-          return;
-        }
-      }
-    }
-
-    handleOpenShare();
-  };
-
   const handleExportExcel = () => {
     if (filteredEntries.length === 0) {
       setToastMessage('No entries to export for selected dates/filters');
@@ -624,19 +508,20 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       return;
     }
 
-    const csvContent = generateCSVContent();
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    const branchCode = (activeBranch?.branch_code || 'BRANCH').toUpperCase();
-    link.setAttribute('download', `TallyFish_${branchCode}_Statement_${fromDate}_to_${toDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const fileName = exportStatementToExcel({
+      entries: filteredEntries,
+      fromDate,
+      toDate,
+      branchCode: activeBranch?.branch_code || 'BRANCH',
+      getEntryLots,
+      getRateSummary,
+    });
 
-    setToastMessage(`Exported ${filteredEntries.length} slips to Excel/CSV`);
+    setToastMessage(
+      fromDate === toDate
+        ? `Exported ${filteredEntries.length} slips (${fileName})`
+        : `Exported datewise sheets report (${fileName})`
+    );
     setTimeout(() => setToastMessage(''), 3000);
   };
 
@@ -647,6 +532,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       return;
     }
 
+    const isDailyReport = fromDate === toDate;
     const branchCode = activeBranch?.branch_code || 'ULLAL';
     const branchName = activeBranch?.branch_name || 'Ullal Unit';
     const title = `Daily Statement - ${branchName}`;
@@ -698,8 +584,8 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         return `
           <tr>
             <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
-            <td>${dateStr}</td>
-            <td style="font-family: monospace;">${e.daily_sl_no ? `SL-${String(e.daily_sl_no).padStart(3, '0')}` : (e.slip_no || `#${idx + 1}`)}</td>
+            ${!isDailyReport ? `<td>${dateStr}</td>` : ''}
+            <td style="font-family: monospace;">${formatSlipLabel(e)}</td>
             <td><strong>${e.party_name}</strong></td>
             <td style="font-family: monospace;">${e.vehicle_no || ''}</td>
             <td style="text-align: right; font-family: monospace;">${Number(e.gross_loaded_kg || 0).toLocaleString()}</td>
@@ -863,7 +749,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
             <thead>
               <tr>
                 <th style="width: 30px; text-align: center;">#</th>
-                <th>Date</th>
+                ${!isDailyReport ? '<th>Date</th>' : ''}
                 <th>Slip No</th>
                 <th>Party Name</th>
                 <th>Vehicle No</th>
@@ -878,7 +764,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
             <tbody>
               ${tableRowsHtml}
               <tr class="total-row">
-                <td colspan="5" style="text-align: right; padding-right: 12px;">TOTALS:</td>
+                <td colspan="${!isDailyReport ? 5 : 4}" style="text-align: right; padding-right: 12px;">TOTALS:</td>
                 <td style="text-align: right; font-family: monospace;">${Number(totalGross).toLocaleString()}</td>
                 <td style="text-align: right; font-family: monospace;">${Number(totalTare).toLocaleString()}</td>
                 <td style="text-align: right; font-family: monospace;">${Number(totalIce).toLocaleString()}</td>
@@ -1033,12 +919,13 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
             ['today', 'Today'],
             ['yesterday', 'Yesterday'],
             ['7days', 'Last 7 days'],
+            ['month', 'This Month'],
           ].map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setDatePreset(key)}
-              className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"
+              className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 whitespace-nowrap"
             >
               {label}
             </button>
@@ -1155,7 +1042,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <button
             type="button"
-            onClick={isBilling ? handleOpenShare : handleShare}
+            onClick={() => handleOpenShare()}
             className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
           >
             <Send className="w-4 h-4" />
@@ -1275,7 +1162,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center font-mono font-bold text-xs">
-                        #{entry.daily_sl_no || (idx + 1)}
+                        {entry.daily_sl_no ? `#${entry.daily_sl_no}` : '—'}
                       </span>
                       <div>
                         <h4 className="font-bold text-sm text-slate-900 leading-tight">{entry.party_name}</h4>
@@ -1301,11 +1188,11 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                     {entry.remarks || getEntryLots(entry).map((l) => `${l.box_count} Box${l.box_count > 1 ? 'es' : ''} ${l.parts.map((p) => p.fish).join('/')}`).join(' · ') || 'No remarks'}
                   </p>
 
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 font-mono">
+                  <div className="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-100 font-mono">
                     <span className="text-slate-500">
-                      {entry.vehicle_no || 'Weights recorded'} · {Number(entry.net_kg).toLocaleString()} kg
+                      {entry.vehicle_no || 'Weights recorded'} · Ice: {Number(entry.ice_water_kg || 0).toLocaleString()} kg · Net: <strong className="text-slate-800">{Number(entry.net_kg).toLocaleString()} kg</strong>
                     </span>
-                    <span className={`font-bold text-sm ${needsRate ? 'text-amber-600 font-medium' : 'text-amber-700'}`}>
+                    <span className={`font-bold text-sm shrink-0 ${needsRate ? 'text-amber-600 font-medium' : 'text-amber-700'}`}>
                       {needsRate ? 'Rate pending' : rateInfo.rateLabel}
                     </span>
                   </div>
@@ -1331,11 +1218,20 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
 
                   {/* Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenShare(entry.party_name, entry)}
+                      className="flex-1 min-w-[95px] py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                      title="Send this rate slip on WhatsApp"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>WhatsApp</span>
+                    </button>
                     {onEditEntry && (
                       <button
                         type="button"
                         onClick={() => onEditEntry(entry)}
-                        className="flex-1 min-w-[95px] py-2 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                        className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5 text-slate-500" />
                         <span>Edit Slip</span>
@@ -1346,7 +1242,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                         <button
                           type="button"
                           onClick={() => onNavigateToRates(entry.id)}
-                          className="flex-1 min-w-[95px] py-2 px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                          className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
                         >
                           <IndianRupee className="w-3.5 h-3.5" />
                           <span>Set Rate</span>
@@ -1355,7 +1251,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                         <button
                           type="button"
                           onClick={() => onNavigateToRates(entry.id)}
-                          className="flex-1 min-w-[95px] py-2 px-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-50 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                          className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-50 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
                         >
                           <IndianRupee className="w-3.5 h-3.5 text-amber-600" />
                           <span>Edit Rates</span>
@@ -1389,6 +1285,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   <th className="py-2.5 px-3">SL</th>
                   <th className="py-2.5 px-3">Party / Vehicle</th>
+                  <th className="py-2.5 px-3 text-right">Ice kg</th>
                   <th className="py-2.5 px-3 text-right">Net kg</th>
                   <th className="py-2.5 px-3 text-right">Rate</th>
                 </tr>
@@ -1399,7 +1296,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                   return (
                     <tr key={e.id} className="hover:bg-slate-50/50">
                       <td className="py-3 px-3 font-mono font-bold text-slate-700 whitespace-nowrap">
-                        {e.daily_sl_no ? `SL-${String(e.daily_sl_no).padStart(3, '0')}` : `#${idx + 1}`}
+                        {formatSlipLabel(e)}
                       </td>
                       <td className="py-3 px-3">
                         <strong className="text-slate-900 block text-sm">{e.party_name}</strong>
@@ -1407,6 +1304,18 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                           {e.vehicle_no || 'Weights pending'}
                         </span>
                         <div className="flex items-center gap-2 mt-0.5">
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              handleOpenShare(e.party_name, e);
+                            }}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
+                            title="Send this slip on WhatsApp"
+                          >
+                            <Send className="w-2.5 h-2.5" />
+                            <span>WhatsApp</span>
+                          </button>
                           {onEditEntry && (
                             <button
                               type="button"
@@ -1433,6 +1342,9 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                             </button>
                           )}
                         </div>
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono text-slate-600">
+                        {Number(e.ice_water_kg || 0).toLocaleString()}
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-bold text-slate-800">
                         {Number(e.net_kg).toLocaleString()}
@@ -1552,8 +1464,9 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
               <select
                 value={shareParty}
                 onChange={(e) => {
+                  setShareEntry(null);
                   setShareParty(e.target.value);
-                  setSharePhone(CLIENT_PHONES[e.target.value] || '');
+                  setSharePhone(getClientWhatsapp(e.target.value));
                 }}
                 className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
               >
@@ -1566,11 +1479,37 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
               </select>
             </div>
 
+            {shareEntry && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                <span className="font-semibold text-emerald-900">
+                  Sending single slip ({formatSlipLabel(shareEntry)})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShareEntry(null)}
+                  className="text-[11px] font-bold text-emerald-700 hover:underline shrink-0"
+                >
+                  Send all slips for {shareParty}
+                </button>
+              </div>
+            )}
+
             {shareParty && (
               <div>
-                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-                  Client WhatsApp Number
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    Client WhatsApp Number
+                  </label>
+                  {getClientWhatsapp(shareParty) ? (
+                    <span className="text-[10px] font-semibold text-emerald-700">
+                      Auto-filled from Masters
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-medium text-amber-700">
+                      Not saved in Masters
+                    </span>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={sharePhone}
@@ -1581,57 +1520,14 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
               </div>
             )}
 
-            {/* Download File to Attach */}
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-700">1. Download Report File:</span>
-                <span className="text-[10px] text-slate-500 font-semibold">Pick format</span>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShareFormat('Excel');
-                    handleExportExcel();
-                  }}
-                  className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 ${
-                    shareFormat === 'Excel'
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Excel (.csv)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShareFormat('PDF');
-                    handleExportPDF();
-                  }}
-                  className={`flex-1 py-2 px-2.5 rounded-xl text-xs font-bold border transition-all flex items-center justify-center gap-1.5 ${
-                    shareFormat === 'PDF'
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  PDF Report
-                </button>
-              </div>
-              <p className="text-[10px] text-slate-500 leading-tight">
-                💡 <em>WhatsApp web links send the complete formatted text below. To attach the downloaded file, click the 📎 Paperclip button in WhatsApp.</em>
-              </p>
-            </div>
-
             <div>
               <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-                2. Message Preview (Sent to WhatsApp)
+                Message Preview (Sent to WhatsApp)
               </label>
               <textarea
                 readOnly
                 value={whatsappMessage}
-                className="w-full h-28 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-700 resize-none"
+                className="w-full h-36 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-700 resize-none"
               />
             </div>
 

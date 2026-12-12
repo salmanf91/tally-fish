@@ -15,7 +15,7 @@ async function listParties(req, res, next) {
     const { q, is_active } = req.query;
 
     let sql = `
-      SELECT id, branch_id, name, code, phone, is_active, created_at, updated_at
+      SELECT id, branch_id, name, code, phone, whatsapp_no, is_active, created_at, updated_at
       FROM parties
       WHERE (branch_id = $1 OR branch_id IS NULL)
     `;
@@ -28,7 +28,7 @@ async function listParties(req, res, next) {
 
     if (q) {
       params.push(`%${q.trim()}%`);
-      sql += ` AND (name ILIKE $${params.length} OR code ILIKE $${params.length} OR phone ILIKE $${params.length})`;
+      sql += ` AND (name ILIKE $${params.length} OR code ILIKE $${params.length} OR phone ILIKE $${params.length} OR whatsapp_no ILIKE $${params.length})`;
     }
 
     sql += ` ORDER BY name ASC`;
@@ -46,7 +46,7 @@ async function listParties(req, res, next) {
  */
 async function createParty(req, res, next) {
   try {
-    const { name, code, phone, branch_id, is_active } = req.body;
+    const { name, code, phone, whatsapp_no, branch_id, is_active } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, error: 'Party name is required' });
@@ -63,8 +63,8 @@ async function createParty(req, res, next) {
 
     const result = await db.query(
       `
-      INSERT INTO parties (id, branch_id, name, code, phone, is_active)
-      VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)
+      INSERT INTO parties (id, branch_id, name, code, phone, whatsapp_no, is_active)
+      VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
       RETURNING *
       `,
       [
@@ -72,6 +72,7 @@ async function createParty(req, res, next) {
         name.trim(),
         code ? code.trim() : null,
         phone ? phone.trim() : null,
+        whatsapp_no ? whatsapp_no.trim() : null,
         is_active !== undefined ? is_active : true,
       ]
     );
@@ -107,7 +108,7 @@ async function createParty(req, res, next) {
 async function updateParty(req, res, next) {
   try {
     const { id } = req.params;
-    const { name, code, phone, branch_id, is_active } = req.body;
+    const { name, code, phone, whatsapp_no, branch_id, is_active } = req.body;
 
     const existingRes = await db.query('SELECT * FROM parties WHERE id = $1', [id]);
     if (existingRes.rows.length === 0) {
@@ -115,6 +116,7 @@ async function updateParty(req, res, next) {
     }
     const oldParty = existingRes.rows[0];
 
+    const hasWhatsappNo = whatsapp_no !== undefined;
     const result = await db.query(
       `
       UPDATE parties
@@ -122,19 +124,22 @@ async function updateParty(req, res, next) {
         name = COALESCE($1, name),
         code = COALESCE($2, code),
         phone = COALESCE($3, phone),
-        branch_id = CASE WHEN $4::uuid IS NOT NULL THEN $4::uuid ELSE branch_id END,
-        is_active = COALESCE($5, is_active),
+        whatsapp_no = CASE WHEN $8::boolean THEN $4 ELSE whatsapp_no END,
+        branch_id = CASE WHEN $5::uuid IS NOT NULL THEN $5::uuid ELSE branch_id END,
+        is_active = COALESCE($6, is_active),
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $6
+      WHERE id = $7
       RETURNING *
       `,
       [
         name ? name.trim() : null,
         code !== undefined ? (code ? code.trim() : null) : null,
         phone !== undefined ? (phone ? phone.trim() : null) : null,
+        hasWhatsappNo ? (whatsapp_no ? whatsapp_no.trim() : null) : null,
         branch_id !== undefined ? branch_id : null,
         is_active !== undefined ? is_active : null,
         id,
+        hasWhatsappNo,
       ]
     );
 
@@ -996,6 +1001,7 @@ async function importMasters(req, res, next) {
           const name = rec.name ? String(rec.name).trim() : '';
           const code = rec.code ? String(rec.code).trim().toUpperCase() : null;
           const phone = rec.phone ? String(rec.phone).trim() : null;
+          const whatsappNo = rec.whatsapp_no ? String(rec.whatsapp_no).trim() : null;
           const isActive = rec.is_active !== undefined ? Boolean(rec.is_active) : true;
 
           if (!name) {
@@ -1005,16 +1011,17 @@ async function importMasters(req, res, next) {
 
           const upsertRes = await client.query(
             `
-            INSERT INTO parties (id, branch_id, name, code, phone, is_active)
-            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)
+            INSERT INTO parties (id, branch_id, name, code, phone, whatsapp_no, is_active)
+            VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)
             ON CONFLICT (branch_id, name) DO UPDATE SET
               code = COALESCE(EXCLUDED.code, parties.code),
               phone = COALESCE(EXCLUDED.phone, parties.phone),
+              whatsapp_no = COALESCE(EXCLUDED.whatsapp_no, parties.whatsapp_no),
               is_active = EXCLUDED.is_active,
               updated_at = CURRENT_TIMESTAMP
             RETURNING (xmax = 0) AS is_inserted
             `,
-            [branchId, name, code, phone, isActive]
+            [branchId, name, code, phone, whatsappNo, isActive]
           );
 
           if (upsertRes.rows[0].is_inserted) {

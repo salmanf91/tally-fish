@@ -367,7 +367,13 @@ export default function TodayView({ onNewEntry, onEditEntry, onViewLockedEntry, 
                   <span className="text-[8px] opacity-60 uppercase leading-none">
                     {isOfflineQueued ? 'SYNC' : 'SL'}
                   </span>
-                  <span>{entry.daily_sl_no !== '—' ? `#${entry.daily_sl_no}` : '⌛'}</span>
+                  <span>
+                    {entry.daily_sl_no === '—'
+                      ? '⌛'
+                      : entry.daily_sl_no != null && entry.daily_sl_no !== ''
+                      ? `#${entry.daily_sl_no}`
+                      : '—'}
+                  </span>
                 </div>
 
                 <div className="flex-1 min-w-0">
@@ -481,7 +487,9 @@ export default function TodayView({ onNewEntry, onEditEntry, onViewLockedEntry, 
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Delete Slip #{deleteTarget.slip_no || deleteTarget.daily_sl_no}?</h3>
+                <h3 className="font-bold text-slate-900 text-sm">
+                  Delete {deleteTarget.slip_no || deleteTarget.daily_sl_no ? `Slip #${deleteTarget.slip_no || deleteTarget.daily_sl_no}` : 'Slip (No #)'}?
+                </h3>
                 <p className="text-xs text-slate-500 mt-0.5">Are you sure you want to delete this intake slip for {deleteTarget.party_name}? This action cannot be undone.</p>
               </div>
             </div>

@@ -87,9 +87,9 @@ export function useFishTypes(branchId) {
 export function useCreateQuickParty(branchId) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ name, phone, code }) => {
+    mutationFn: async ({ name, phone, whatsapp_no, code }) => {
       if (navigator.onLine) {
-        const res = await api.post('/masters/parties', { name, phone, code });
+        const res = await api.post('/masters/parties', { name, phone, whatsapp_no, code });
         return res.data;
       }
       // Offline fallback: cache locally
@@ -99,6 +99,7 @@ export function useCreateQuickParty(branchId) {
         name: name.trim(),
         code: code ? code.trim() : null,
         phone: phone || null,
+        whatsapp_no: whatsapp_no || null,
         is_active: true,
       };
       const existing = (await getCachedMasters('parties', branchId)) || [];

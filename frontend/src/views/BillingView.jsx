@@ -221,7 +221,7 @@ export default function BillingView({ onEditRates, onNewEntry, onEditEntry }) {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center font-mono font-bold text-xs">
-                      #{entry.daily_sl_no}
+                      {entry.daily_sl_no != null && entry.daily_sl_no !== '' ? `#${entry.daily_sl_no}` : '—'}
                     </span>
                     <h4 className="font-bold text-sm text-slate-900">{entry.party_name}</h4>
                   </div>
@@ -301,7 +301,9 @@ export default function BillingView({ onEditRates, onNewEntry, onEditEntry }) {
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Delete Slip #{deleteTarget.slip_no || deleteTarget.daily_sl_no}?</h3>
+                <h3 className="font-bold text-slate-900 text-sm">
+                  Delete {deleteTarget.slip_no || deleteTarget.daily_sl_no ? `Slip #${deleteTarget.slip_no || deleteTarget.daily_sl_no}` : 'Slip (No #)'}?
+                </h3>
                 <p className="text-xs text-slate-500 mt-0.5">Are you sure you want to delete this intake slip for {deleteTarget.party_name}? This action cannot be undone.</p>
               </div>
             </div>

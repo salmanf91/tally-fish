@@ -57,13 +57,15 @@ async function seed() {
     const billingId = billingUser.rows[0].id;
 
     // 3. User Branch Roles: Strictly 3 roles (owner, staffAdmin, billingAdmin)
+    // Owner (admin) and BillingAdmin have access to all active branches
     await client.query(`
       INSERT INTO user_branch_roles (id, user_id, branch_id, role)
       VALUES
         (gen_random_uuid(), '${adminId}', '${ullalId}', 'owner'),
         (gen_random_uuid(), '${adminId}', '${mnglrId}', 'owner'),
         (gen_random_uuid(), '${staffId}', '${ullalId}', 'staffAdmin'),
-        (gen_random_uuid(), '${billingId}', '${ullalId}', 'billingAdmin')
+        (gen_random_uuid(), '${billingId}', '${ullalId}', 'billingAdmin'),
+        (gen_random_uuid(), '${billingId}', '${mnglrId}', 'billingAdmin')
       ON CONFLICT (user_id, branch_id, role) DO NOTHING;
     `);
     console.log('[Seed] Users and branch roles assigned.');

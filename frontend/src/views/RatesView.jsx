@@ -64,10 +64,13 @@ export default function RatesView({ initialEntryId = null, onDone }) {
   useEffect(() => {
     if (initialEntryId) {
       setSelectedEntryId(initialEntryId);
-    } else if (pendingEntries.length > 0 && (!selectedEntryId || !entries.some((e) => e.id === selectedEntryId))) {
-      setSelectedEntryId(pendingEntries[0].id);
+    } else {
+      const isCurrentStillPending = pendingEntries.some((e) => e.id === selectedEntryId);
+      if (!isCurrentStillPending) {
+        setSelectedEntryId(pendingEntries.length > 0 ? pendingEntries[0].id : null);
+      }
     }
-  }, [initialEntryId, pendingEntries, selectedEntryId, entries]);
+  }, [initialEntryId, pendingEntries, selectedEntryId]);
 
   // Current entry being rated
   const currentEntry = useMemo(() => {
@@ -172,8 +175,9 @@ export default function RatesView({ initialEntryId = null, onDone }) {
       if (remaining.length > 0 && !initialEntryId) {
         setSelectedEntryId(remaining[0].id);
         setToastMessage('Rates saved! Moved to next pending slip.');
-      } else if (onDone) {
-        onDone();
+      } else {
+        setSelectedEntryId(null);
+        if (onDone) onDone('saved');
       }
     },
     onError: async (err, { entryId, rates }) => {
@@ -214,8 +218,9 @@ export default function RatesView({ initialEntryId = null, onDone }) {
           if (remaining.length > 0 && !initialEntryId) {
             setSelectedEntryId(remaining[0].id);
             setToastMessage('Rates saved offline! Moved to next pending slip.');
-          } else if (onDone) {
-            onDone();
+          } else {
+            setSelectedEntryId(null);
+            if (onDone) onDone('saved');
           }
           return;
         } catch (dbErr) {
@@ -322,13 +327,13 @@ export default function RatesView({ initialEntryId = null, onDone }) {
             {currentEntry?.status === 'LOCKED' ? 'Edit Rates' : 'Set Rate'}
           </h2>
           <p className="text-xs text-slate-500 font-mono">
-            SL #{currentEntry?.daily_sl_no} · {currentEntry?.party_name}
+            {currentEntry?.daily_sl_no ? `SL #${currentEntry.daily_sl_no}` : 'No Slip #'} · {currentEntry?.party_name}
           </p>
         </div>
         {onDone && (
           <button
             type="button"
-            onClick={onDone}
+            onClick={() => onDone('back')}
             className="text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 shadow-2xs"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to List
@@ -406,7 +411,7 @@ export default function RatesView({ initialEntryId = null, onDone }) {
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center font-mono font-bold text-slate-800 text-xs">
               <span className="text-[8px] text-slate-400 uppercase leading-none">SL</span>
-              <span>#{currentEntry?.daily_sl_no}</span>
+              <span>{currentEntry?.daily_sl_no ? `#${currentEntry.daily_sl_no}` : '—'}</span>
             </div>
             <div>
               <h3 className="font-bold text-sm text-slate-900">{currentEntry?.party_name}</h3>
