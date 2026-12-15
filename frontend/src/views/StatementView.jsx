@@ -193,6 +193,17 @@ export function getRateSummary(entry) {
   };
 }
 
+export function getEntryBoxStats(entry) {
+  if (!entry || !Array.isArray(entry.boxes) || entry.boxes.length === 0) {
+    return { totalBoxes: 0, avgBoxWeight: null };
+  }
+  const lots = getEntryLots(entry);
+  const totalBoxes = lots.reduce((sum, lot) => sum + (Number(lot.box_count) || 0), 0);
+  const netKg = Number(entry.net_kg) || 0;
+  const avgBoxWeight = totalBoxes > 0 && netKg > 0 ? netKg / totalBoxes : null;
+  return { totalBoxes, avgBoxWeight };
+}
+
 export default function StatementView({ onNavigateToRates, onNewEntry, onEditEntry }) {
   const { activeBranchId, activeBranch, availableBranches, setActiveBranchId } = useBranch();
   const { user } = useAuth();
@@ -388,7 +399,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     }
   };
 
-  // WhatsApp / Share Message generation (no "Daily rate statement", no "Report attached", includes Ice kg)
+  // WhatsApp / Share Message generation (no "Daily rate statement", no "Report attached", includes Ice kg & Avg Box Weight)
   const whatsappMessage = useMemo(() => {
     const isSingleDay = fromDate === toDate;
     const dateLabel = isSingleDay ? `Date: ${fromDate}` : `Period: ${fromDate} to ${toDate}`;
@@ -398,7 +409,9 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       const partyPrefix = includeParty ? `${entry.party_name} · ` : '';
       const iceVal = Number(entry.ice_water_kg || 0).toLocaleString();
       const netVal = Number(entry.net_kg || 0).toLocaleString();
-      let block = `${idx + 1}) ${partyPrefix}${slipPrefix}${entry.vehicle_no || 'No Vehicle'} · Ice: ${iceVal} kg · Net: ${netVal} kg\n`;
+      const { avgBoxWeight } = getEntryBoxStats(entry);
+      const avgBoxSuffix = avgBoxWeight !== null ? ` · Avg Box Wt: ${avgBoxWeight.toFixed(2)} kg` : '';
+      let block = `${idx + 1}) ${partyPrefix}${slipPrefix}${entry.vehicle_no || 'No Vehicle'} · Ice: ${iceVal} kg · Net: ${netVal} kg${avgBoxSuffix}\n`;
 
       const lots = getEntryLots(entry);
       if (entry.status === 'RATE_PENDING' || lots.length === 0) {
@@ -417,12 +430,24 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       return block;
     };
 
+    const appendTotalsFooter = (totalIce, totalNet, totalBoxes) => {
+      let footer = `Total ice: ${Number(totalIce).toLocaleString()} kg\nTotal net: ${Number(totalNet).toLocaleString()} kg`;
+      if (totalBoxes > 0 && totalNet > 0) {
+        footer += `\nAvg box wt: ${(totalNet / totalBoxes).toFixed(2)} kg (${totalBoxes} boxes)`;
+      }
+      return footer;
+    };
+
     if (shareEntry) {
       const entryDateStr = shareEntry.entry_date ? shareEntry.entry_date.split('T')[0] : fromDate;
       let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nDate: ${entryDateStr}\nParty: ${shareEntry.party_name}\n\n`;
       msg += formatSlipLine(shareEntry, 0, false);
-      msg += `Total ice: ${Number(shareEntry.ice_water_kg || 0).toLocaleString()} kg\n`;
-      msg += `Total net: ${Number(shareEntry.net_kg || 0).toLocaleString()} kg`;
+      const { totalBoxes } = getEntryBoxStats(shareEntry);
+      msg += appendTotalsFooter(
+        parseFloat(shareEntry.ice_water_kg) || 0,
+        parseFloat(shareEntry.net_kg) || 0,
+        totalBoxes
+      );
       return msg;
     }
 
@@ -430,12 +455,14 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nProcurement Statement · ${dateLabel}\nBranch: ${activeBranch?.branch_name || 'Ullal'}\n\n`;
       let totalIce = 0;
       let totalNet = 0;
+      let totalBoxes = 0;
       filteredEntries.forEach((e, idx) => {
         totalIce += parseFloat(e.ice_water_kg) || 0;
         totalNet += parseFloat(e.net_kg) || 0;
+        totalBoxes += getEntryBoxStats(e).totalBoxes;
         msg += formatSlipLine(e, idx, true);
       });
-      msg += `Total slips: ${filteredEntries.length}\nTotal ice: ${Number(totalIce).toLocaleString()} kg\nTotal net: ${Number(totalNet).toLocaleString()} kg`;
+      msg += `Total slips: ${filteredEntries.length}\n${appendTotalsFooter(totalIce, totalNet, totalBoxes)}`;
       return msg;
     }
 
@@ -447,14 +474,16 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\n${dateLabel}\nParty: ${shareParty}\n\n`;
     let partyTotalIce = 0;
     let partyTotalNet = 0;
+    let partyTotalBoxes = 0;
 
     partyEntries.forEach((e, idx) => {
       partyTotalIce += parseFloat(e.ice_water_kg) || 0;
       partyTotalNet += parseFloat(e.net_kg) || 0;
+      partyTotalBoxes += getEntryBoxStats(e).totalBoxes;
       msg += formatSlipLine(e, idx, false);
     });
 
-    msg += `Total ice: ${Number(partyTotalIce).toLocaleString()} kg\nTotal net: ${Number(partyTotalNet).toLocaleString()} kg`;
+    msg += appendTotalsFooter(partyTotalIce, partyTotalNet, partyTotalBoxes);
     return msg;
   }, [shareEntry, shareParty, fromDate, toDate, combinedEntries, filteredEntries, activeBranch]);
 
