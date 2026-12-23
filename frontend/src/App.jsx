@@ -36,6 +36,43 @@ function MainApp() {
   const [lockedModalEntry, setLockedModalEntry] = useState(null);
   const [selectedRateEntryId, setSelectedRateEntryId] = useState(null);
   const [rateReturnTab, setRateReturnTab] = useState(null);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
+
+  // Capture PWA install prompt (Android / Desktop Chrome & Edge)
+  useEffect(() => {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    if (isStandalone) return;
+
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+      setShowInstallBanner(true);
+    };
+    const handleAppInstalled = () => {
+      setInstallPrompt(null);
+      setShowInstallBanner(false);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setInstallPrompt(null);
+      setShowInstallBanner(false);
+    }
+  };
 
   // Refetch active queries (entries, notifications, bell badge) when a Web Push arrives
   useEffect(() => {
@@ -216,6 +253,31 @@ function MainApp() {
       {activeTab === 'masters' && currentRole !== 'staffAdmin' && <MastersView />}
 
       {activeTab === 'notifications' && <NotificationsView />}
+
+      {showInstallBanner && installPrompt && (
+        <div className="fixed bottom-20 left-4 right-4 z-40 mx-auto max-w-md rounded-xl border border-sky-200 bg-white/95 p-3 shadow-lg backdrop-blur flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-slate-900">Install Tally Fish</p>
+            <p className="text-xs text-slate-600 truncate">Add to home screen for offline &amp; push alerts</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowInstallBanner(false)}
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100"
+            >
+              Later
+            </button>
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+            >
+              Install
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Locked Entry Modal when clicked by staff or admin */}
       {lockedModalEntry && (
