@@ -73,6 +73,7 @@ export function getEntryLots(entry) {
       box_count: b.box_count,
       pct: parseFloat(b.mix_percentage) || 100,
       fish_count: b.fish_count || null,
+      weight_kg: b.weight_kg !== undefined && b.weight_kg !== null ? parseFloat(b.weight_kg) : null,
       rate: rateVal,
     };
 
@@ -399,29 +400,55 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     }
   };
 
-  // WhatsApp / Share Message generation (no "Daily rate statement", no "Report attached", includes Ice kg & Avg Box Weight)
+  // WhatsApp / Share Message generation
   const whatsappMessage = useMemo(() => {
+    const formatDisplayDate = (dateStr) => {
+      const ymd = String(dateStr || '').split('T')[0];
+      const match = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      return match ? `${match[3]}-${match[2]}-${match[1]}` : ymd;
+    };
+
     const isSingleDay = fromDate === toDate;
-    const dateLabel = isSingleDay ? `Date: ${fromDate}` : `Period: ${fromDate} to ${toDate}`;
+    const dateLabel = isSingleDay
+      ? `Date: ${formatDisplayDate(fromDate)}`
+      : `Period: ${formatDisplayDate(fromDate)} to ${formatDisplayDate(toDate)}`;
 
     const formatSlipLine = (entry, idx, includeParty = false) => {
-      const slipPrefix = entry.daily_sl_no ? `${formatSlipLabel(entry)} · ` : '';
+      const rawSl = entry.daily_sl_no || entry.slip_no;
+      const slipPrefix = rawSl ? `${formatSlipLabel(entry)} · ` : '';
       const partyPrefix = includeParty ? `${entry.party_name} · ` : '';
-      const iceVal = Number(entry.ice_water_kg || 0).toLocaleString();
-      const netVal = Number(entry.net_kg || 0).toLocaleString();
-      const { avgBoxWeight } = getEntryBoxStats(entry);
-      const avgBoxSuffix = avgBoxWeight !== null ? ` · Avg Box Wt: ${avgBoxWeight.toFixed(2)} kg` : '';
-      let block = `${idx + 1}) ${partyPrefix}${slipPrefix}${entry.vehicle_no || 'No Vehicle'} · Ice: ${iceVal} kg · Net: ${netVal} kg${avgBoxSuffix}\n`;
+      let block = `${idx + 1}) ${partyPrefix}${slipPrefix}${entry.vehicle_no || 'No Vehicle'}\n`;
 
       const lots = getEntryLots(entry);
-      if (entry.status === 'RATE_PENDING' || lots.length === 0) {
+      const { totalBoxes: entryBoxes } = getEntryBoxStats(entry);
+      const entryNetKg = parseFloat(entry.net_kg) || 0;
+
+      if (lots.length === 0) {
         block += `   Rates: Rate Pending\n\n`;
       } else {
         lots.forEach((lot) => {
           const pStr = lot.parts
-            .map((p) => `${p.fish}${lot.isMixed ? ` (${p.pct}%)` : ''} ₹${p.rate !== null && p.rate !== undefined ? p.rate : '—'}`)
+            .map((p) => {
+              const pct = p.pct || 100;
+              const computedKg =
+                p.weight_kg !== null && p.weight_kg !== undefined
+                  ? p.weight_kg
+                  : entryBoxes > 0 && entryNetKg > 0
+                  ? (entryNetKg / entryBoxes) * (Number(lot.box_count) || 0) * (pct / 100)
+                  : null;
+              const weightPrefix =
+                computedKg !== null ? `${Number(Math.round(computedKg * 100) / 100)} kgs ` : '';
+              const pctLabel = lot.isMixed ? ` (${pct}%)` : '';
+              const rateStr =
+                p.rate !== null && p.rate !== undefined
+                  ? ` ₹${p.rate}`
+                  : entry.status === 'RATE_PENDING'
+                  ? ' (Rate Pending)'
+                  : ' ₹—';
+              return `${weightPrefix}${p.fish}${pctLabel}${rateStr}`;
+            })
             .join(', ');
-          block += `   ${lot.box_count} Box${lot.box_count > 1 ? 'es' : ''}: ${pStr}${
+          block += `   ${lot.box_count} ${lot.box_count === 1 ? 'Box' : 'Boxes'}: ${pStr}${
             lot.isMixed && lot.avgRate ? ` (Avg: ₹${lot.avgRate}/kg)` : ''
           }\n`;
         });
@@ -431,16 +458,16 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     };
 
     const appendTotalsFooter = (totalIce, totalNet, totalBoxes) => {
-      let footer = `Total ice: ${Number(totalIce).toLocaleString()} kg\nTotal net: ${Number(totalNet).toLocaleString()} kg`;
-      if (totalBoxes > 0 && totalNet > 0) {
-        footer += `\nAvg box wt: ${(totalNet / totalBoxes).toFixed(2)} kg (${totalBoxes} boxes)`;
-      }
-      return footer;
+      return (
+        `Total ice: ${Number(totalIce).toLocaleString()} kg\n` +
+        `Total net: ${Number(totalNet).toLocaleString()} kg\n` +
+        `Total box: ${Number(totalBoxes).toLocaleString()} ${totalBoxes === 1 ? 'box' : 'boxes'}`
+      );
     };
 
     if (shareEntry) {
       const entryDateStr = shareEntry.entry_date ? shareEntry.entry_date.split('T')[0] : fromDate;
-      let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nDate: ${entryDateStr}\nParty: ${shareEntry.party_name}\n\n`;
+      let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nDate: ${formatDisplayDate(entryDateStr)}\nParty: ${shareEntry.party_name}\n\n`;
       msg += formatSlipLine(shareEntry, 0, false);
       const { totalBoxes } = getEntryBoxStats(shareEntry);
       msg += appendTotalsFooter(
