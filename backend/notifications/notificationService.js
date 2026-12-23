@@ -89,13 +89,12 @@ async function getActiveBranchAdminSubscriptions(branchId) {
  * @param {object} entry - Created entry record with boxes
  * @returns {object} JSON payload for client service worker
  */
-function buildEntryCreatedPayload(entry) {
+function buildEntryPayload(entry, eventType = 'ENTRY_CREATED') {
   const dailySlNo = entry.daily_sl_no || 'N/A';
   const party = entry.party_name || 'Vendor';
   const vehicle = entry.vehicle_no || 'Vehicle';
   const netKg = Number(entry.net_kg) || 0;
 
-  // Summarize fish species from boxes if available
   let speciesSummary = '';
   if (Array.isArray(entry.boxes) && entry.boxes.length > 0) {
     speciesSummary = entry.boxes
@@ -103,10 +102,16 @@ function buildEntryCreatedPayload(entry) {
       .join(', ');
   }
 
-  const title = `New Entry #${dailySlNo} - ${party}`;
+  const isUpdated = eventType === 'ENTRY_UPDATED';
+  const title = isUpdated
+    ? `Entry Updated #${dailySlNo} - ${party}`
+    : `New Entry #${dailySlNo} - ${party}`;
+  const statusLabel = isUpdated
+    ? `Updated (${entry.status || 'pending'})`
+    : 'Awaiting Rate Fixing';
   const bodyText = `${netKg.toLocaleString()} kg | ${vehicle}${
     speciesSummary ? ` | ${speciesSummary}` : ''
-  } - Awaiting Rate Fixing`;
+  } - ${statusLabel}`;
 
   return {
     title,
@@ -115,7 +120,7 @@ function buildEntryCreatedPayload(entry) {
     badge: '/icon.svg',
     tag: `entry-${entry.id}`,
     data: {
-      type: 'ENTRY_CREATED',
+      type: eventType,
       entryId: entry.id,
       branchId: entry.branch_id,
       dailySlNo: entry.daily_sl_no,
@@ -129,13 +134,15 @@ function buildEntryCreatedPayload(entry) {
   };
 }
 
-/**
- * Notify all active Admins assigned to the entry's branch
- *
- * @param {object} entry - The newly created entry
- * @returns {Promise<{dispatched: number, successCount: number, failureCount: number, results: Array}>}
- */
-async function notifyAdminsOnEntryCreated(entry) {
+function buildEntryCreatedPayload(entry) {
+  return buildEntryPayload(entry, 'ENTRY_CREATED');
+}
+
+function buildEntryUpdatedPayload(entry) {
+  return buildEntryPayload(entry, 'ENTRY_UPDATED');
+}
+
+async function dispatchAdminNotification(entry, payload, eventName) {
   if (!entry || !entry.branch_id) {
     console.warn('[WebPush] Cannot dispatch notification: missing entry or branch_id');
     return { dispatched: 0, successCount: 0, failureCount: 0, results: [] };
@@ -152,10 +159,8 @@ async function notifyAdminsOnEntryCreated(entry) {
     }
 
     console.log(
-      `[WebPush] Dispatching entry:created notification to ${subscriptions.length} admin subscription(s)...`
+      `[WebPush] Dispatching ${eventName} notification to ${subscriptions.length} admin subscription(s)...`
     );
-
-    const payload = buildEntryCreatedPayload(entry);
 
     const results = await Promise.allSettled(
       subscriptions.map(async (sub) => {
@@ -195,9 +200,29 @@ async function notifyAdminsOnEntryCreated(entry) {
       results: mappedResults,
     };
   } catch (err) {
-    console.error('[WebPush] Error handling entry:created notification:', err.message);
+    console.error(`[WebPush] Error handling ${eventName} notification:`, err.message);
     throw err;
   }
+}
+
+/**
+ * Notify all active Admins assigned to the entry's branch
+ *
+ * @param {object} entry - The newly created entry
+ * @returns {Promise<{dispatched: number, successCount: number, failureCount: number, results: Array}>}
+ */
+async function notifyAdminsOnEntryCreated(entry) {
+  return dispatchAdminNotification(entry, buildEntryCreatedPayload(entry), 'entry:created');
+}
+
+/**
+ * Notify all active Admins assigned to the entry's branch when an entry is updated
+ *
+ * @param {object} entry - The updated entry
+ * @returns {Promise<{dispatched: number, successCount: number, failureCount: number, results: Array}>}
+ */
+async function notifyAdminsOnEntryUpdated(entry) {
+  return dispatchAdminNotification(entry, buildEntryUpdatedPayload(entry), 'entry:updated');
 }
 
 /**
@@ -213,7 +238,15 @@ function initNotificationListeners() {
     }
   });
 
-  console.log('[WebPush] Event listener registered for "entry:created".');
+  eventBus.on('entry:updated', async (entry) => {
+    try {
+      await notifyAdminsOnEntryUpdated(entry);
+    } catch (err) {
+      console.error('[WebPush:Listener] Error in entry:updated event listener:', err.message);
+    }
+  });
+
+  console.log('[WebPush] Event listener registered for "entry:created" and "entry:updated".');
 }
 
 module.exports = {
@@ -221,7 +254,9 @@ module.exports = {
   getVapidPublicKey,
   getActiveBranchAdminSubscriptions,
   buildEntryCreatedPayload,
+  buildEntryUpdatedPayload,
   notifyAdminsOnEntryCreated,
+  notifyAdminsOnEntryUpdated,
   initNotificationListeners,
   deleteSubscriptionByEndpoint,
 };
