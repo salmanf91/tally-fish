@@ -825,6 +825,12 @@ async function updateEntry(req, res, next) {
       };
     }, { actorId, branchId });
 
+    try {
+      eventBus.emit('entry:updated', updatedResult);
+    } catch (eventErr) {
+      console.error('[EventBus] Failed to emit entry:updated:', eventErr.message);
+    }
+
     return res.status(200).json({
       success: true,
       data: updatedResult,

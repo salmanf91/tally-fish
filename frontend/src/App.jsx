@@ -37,6 +37,18 @@ function MainApp() {
   const [selectedRateEntryId, setSelectedRateEntryId] = useState(null);
   const [rateReturnTab, setRateReturnTab] = useState(null);
 
+  // Refetch active queries (entries, notifications, bell badge) when a Web Push arrives
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const handleSwMessage = (event) => {
+      if (event.data?.type === 'PUSH_RECEIVED') {
+        queryClient.invalidateQueries();
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+  }, []);
+
   // Set default tab based on the user's role upon login
   useEffect(() => {
     if (isAuthenticated && currentRole) {
