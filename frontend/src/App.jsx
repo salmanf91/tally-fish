@@ -44,7 +44,9 @@ function MainApp() {
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
-    if (isStandalone) return;
+    const alreadyInstalled = localStorage.getItem('pwa_installed') === '1';
+    const dismissed = localStorage.getItem('pwa_install_dismissed') === '1';
+    if (isStandalone || alreadyInstalled || dismissed) return;
 
     const handleBeforeInstall = (e) => {
       e.preventDefault();
@@ -52,6 +54,7 @@ function MainApp() {
       setShowInstallBanner(true);
     };
     const handleAppInstalled = () => {
+      localStorage.setItem('pwa_installed', '1');
       setInstallPrompt(null);
       setShowInstallBanner(false);
     };
@@ -69,6 +72,7 @@ function MainApp() {
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
     if (outcome === 'accepted') {
+      localStorage.setItem('pwa_installed', '1');
       setInstallPrompt(null);
       setShowInstallBanner(false);
     }
@@ -255,23 +259,33 @@ function MainApp() {
       {activeTab === 'notifications' && <NotificationsView />}
 
       {showInstallBanner && installPrompt && (
-        <div className="fixed bottom-20 left-4 right-4 z-40 mx-auto max-w-md rounded-xl border border-sky-200 bg-white/95 p-3 shadow-lg backdrop-blur flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-900">Install Tally Fish</p>
-            <p className="text-xs text-slate-600 truncate">Add to home screen for offline &amp; push alerts</p>
+        <div className="fixed bottom-20 left-4 right-4 z-40 mx-auto max-w-md rounded-2xl border border-slate-800 bg-slate-900/95 p-3.5 text-white shadow-xl backdrop-blur flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/icon-192.png"
+              alt="Tally Fish"
+              className="h-10 w-10 rounded-xl bg-white p-0.5 shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-white">Install Tally Fish</p>
+              <p className="text-xs text-slate-300 truncate">Offline access &amp; instant push alerts</p>
+            </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setShowInstallBanner(false)}
-              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100"
+              onClick={() => {
+                localStorage.setItem('pwa_install_dismissed', '1');
+                setShowInstallBanner(false);
+              }}
+              className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
             >
               Later
             </button>
             <button
               type="button"
               onClick={handleInstallClick}
-              className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+              className="rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-400"
             >
               Install
             </button>
