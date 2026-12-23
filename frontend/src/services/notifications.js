@@ -49,7 +49,16 @@ export async function subscribeToPush(branchId) {
     throw new Error('Server VAPID public key could not be retrieved.');
   }
 
-  const reg = await navigator.serviceWorker.ready;
+  let reg = await navigator.serviceWorker.getRegistration('/');
+  if (!reg) {
+    reg = await navigator.serviceWorker.register('/sw.js');
+  }
+  reg = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Service Worker timed out. Please reload the page and try again.')), 8000)
+    ),
+  ]);
   let sub = await reg.pushManager.getSubscription();
 
   if (!sub) {
