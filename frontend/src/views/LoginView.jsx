@@ -4,28 +4,12 @@ import { useAuth } from '../context/AuthContext';
 
 export default function LoginView() {
   const { login, isLoading } = useAuth();
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState(null);
   const [remainingAttempts, setRemainingAttempts] = useState(null);
   const pinInputRef = useRef(null);
-
-  const quickUsers = [
-    { name: 'admin', label: 'Owner / Director', role: 'Owner', pin: '1234' },
-    { name: 'billing_user', label: 'Billing Admin', role: 'Billing', pin: '2222' },
-    { name: 'staff_ullal', label: 'Weighbridge Staff', role: 'Staff', pin: '1111' },
-  ];
-
-  const handleSelectQuickUser = (qu) => {
-    setUsername(qu.name);
-    setPin(qu.pin);
-    setError(null);
-    setRemainingAttempts(null);
-    if (pinInputRef.current) {
-      pinInputRef.current.focus();
-    }
-  };
 
   const handleLoginSubmit = async (e) => {
     if (e) e.preventDefault();
@@ -81,34 +65,7 @@ export default function LoginView() {
 
         {/* Main Login Card */}
         <div className="bg-white rounded-3xl p-6 sm:p-7 shadow-sm border border-slate-200">
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            {/* Quick Role Selection Chips */}
-            <div>
-              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-2 text-center">
-                Select Operator Profile
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {quickUsers.map((qu) => {
-                  const isSelected = username === qu.name;
-                  return (
-                    <button
-                      key={qu.name}
-                      type="button"
-                      onClick={() => handleSelectQuickUser(qu)}
-                      className={`py-2 px-2 rounded-xl text-center transition-all touch-key border ${
-                        isSelected
-                          ? 'bg-amber-50 border-amber-400 text-amber-900 font-bold shadow-sm'
-                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      <div className="text-xs font-bold truncate">{qu.label}</div>
-                      <div className="text-[10px] text-slate-400 truncate font-mono mt-0.5">PIN: {qu.pin}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
+          <form onSubmit={handleLoginSubmit} autoComplete="off" className="space-y-4">
             {/* Username Input */}
             <div>
               <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
@@ -120,8 +77,8 @@ export default function LoginView() {
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Username"
-                  autoComplete="username"
+                  placeholder="Enter username"
+                  autoComplete="off"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm font-semibold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-500 shadow-sm"
                 />
               </div>
