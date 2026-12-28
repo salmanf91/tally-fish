@@ -1280,23 +1280,23 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-slate-100">
                     <button
                       type="button"
                       onClick={() => handleOpenShare(entry.party_name, entry)}
-                      className="flex-1 min-w-[95px] py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                      className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors"
                       title="Send this rate slip on WhatsApp"
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Send className="w-3.5 h-3.5 shrink-0" />
                       <span>WhatsApp</span>
                     </button>
                     {onEditEntry && (
                       <button
                         type="button"
                         onClick={() => onEditEntry(entry)}
-                        className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                        className="flex-1 py-1.5 px-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-bold text-[11px] hover:bg-slate-100 flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors"
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+                        <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                         <span>Edit Slip</span>
                       </button>
                     )}
@@ -1305,18 +1305,18 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                         <button
                           type="button"
                           onClick={() => onNavigateToRates(entry.id)}
-                          className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                          className="flex-1 py-1.5 px-2 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-all active:scale-95"
                         >
-                          <IndianRupee className="w-3.5 h-3.5" />
+                          <IndianRupee className="w-3.5 h-3.5 shrink-0" />
                           <span>Set Rate</span>
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={() => onNavigateToRates(entry.id)}
-                          className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-50 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                          className="flex-1 py-1.5 px-2 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold text-[11px] hover:bg-amber-50 flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors"
                         >
-                          <IndianRupee className="w-3.5 h-3.5 text-amber-600" />
+                          <IndianRupee className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                           <span>Edit Rates</span>
                         </button>
                       )
@@ -1328,11 +1328,11 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                           ev.stopPropagation();
                           setDeleteTarget(entry);
                         }}
-                        className="py-2 px-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs hover:bg-rose-100 flex items-center justify-center gap-1 shadow-2xs transition-colors ml-auto sm:ml-0"
+                        className="py-1.5 px-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[11px] hover:bg-rose-100 flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors shrink-0"
                         title="Delete Slip"
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                        <span className="sm:inline">Delete</span>
+                        <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        <span className="hidden sm:inline">Delete</span>
                       </button>
                     )}
                   </div>
