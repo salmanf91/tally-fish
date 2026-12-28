@@ -1074,67 +1074,56 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         </div>
       </div>
 
-      {/* Summary Stats Row */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="light-card p-3 rounded-xl text-center">
-          <span className="text-xl font-black font-mono text-slate-900 block">
+      {/* Compact Summary Strip */}
+      <div className="grid grid-cols-3 divide-x divide-slate-200 bg-white border border-slate-200 rounded-xl py-2">
+        <div className="px-2 text-center">
+          <span className="text-base sm:text-lg font-black font-mono text-slate-900 leading-tight block">
             {filteredEntries.length}
           </span>
-          <span className="text-[11px] text-slate-500">Entries</span>
+          <span className="text-[10px] font-medium text-slate-500">Entries</span>
         </div>
-        <div className="light-card p-3 rounded-xl text-center">
-          <span className="text-xl font-black font-mono text-blue-700 block">
+        <div className="px-2 text-center">
+          <span className="text-base sm:text-lg font-black font-mono text-blue-700 leading-tight block">
             {filteredEntries.length} / {filteredEntries.length}
           </span>
-          <span className="text-[11px] text-slate-500">Weighed</span>
+          <span className="text-[10px] font-medium text-slate-500">Weighed</span>
         </div>
-        <div className="light-card p-3 rounded-xl text-center">
-          <span className="text-xl font-black font-mono text-slate-900 block">
+        <div className="px-2 text-center">
+          <span className="text-base sm:text-lg font-black font-mono text-slate-900 leading-tight block">
             {Number(totalNetKg).toLocaleString()}
           </span>
-          <span className="text-[11px] text-slate-500">Net kg</span>
+          <span className="text-[10px] font-medium text-slate-500">Net kg</span>
         </div>
       </div>
 
-      {/* Top Action Bar: WhatsApp Share, Excel Export, PDF Export (Prominent at top so user never needs to scroll) */}
-      <div className="light-card p-3 rounded-xl bg-gradient-to-r from-emerald-50/50 via-white to-amber-50/30 border border-slate-200 shadow-2xs space-y-2">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      {/* Flat Action Row: WhatsApp Share, Excel Export, PDF Export */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleOpenShare()}
+          className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        >
+          <Send className="w-4 h-4" />
+          <span>Send on WhatsApp</span>
+        </button>
+
+        <div className="grid grid-cols-2 sm:flex items-center gap-2">
           <button
             type="button"
-            onClick={() => handleOpenShare()}
-            className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+            onClick={handleExportExcel}
+            className="py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-all"
           >
-            <Send className="w-4 h-4" />
-            <span>Send to client on WhatsApp</span>
+            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <span>Excel</span>
           </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 shadow-2xs flex items-center justify-center gap-1.5 transition-all"
-            >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Excel Export</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPDF}
-              className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 shadow-2xs flex items-center justify-center gap-1.5 transition-all"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-500" />
-              <span>PDF Export</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="text-[11px] text-slate-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 pt-1 border-t border-slate-100">
-          <span>
-            {selectedParty ? `Filtered for Client: ${selectedParty}` : 'Choose a client in the filter or pick in the next step.'}
-          </span>
-          <span className="text-[10px] uppercase font-bold text-slate-400">
-            {fromDate === toDate ? `Daily Report · ${fromDate}` : `Period Report · ${fromDate} to ${toDate}`}
-          </span>
+          <button
+            type="button"
+            onClick={handleExportPDF}
+            className="py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-all"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-500" />
+            <span>PDF</span>
+          </button>
         </div>
       </div>
 
