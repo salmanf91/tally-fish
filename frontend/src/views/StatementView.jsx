@@ -907,20 +907,20 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         </div>
       )}
 
-      {/* Primary Statement / Report Mode Selector: Settled Statements vs Pending Intake Slips */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      {/* Primary Statement / Report Mode Selector */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setStatementMode('settled')}
-          className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
             statementMode === 'settled'
-              ? 'bg-amber-500 text-white shadow-sm ring-1 ring-amber-400'
+              ? 'bg-amber-500 text-white shadow-sm'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <FileCheck className="w-4 h-4" />
-          <span>Settled Statement</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+          <FileCheck className="w-3.5 h-3.5 shrink-0" />
+          <span>Settled</span>
+          <span className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
             statementMode === 'settled' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'
           }`}>
             {settledCount}
@@ -930,15 +930,15 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         <button
           type="button"
           onClick={() => setStatementMode('pending')}
-          className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
             statementMode === 'pending'
-              ? 'bg-amber-500 text-white shadow-sm ring-1 ring-amber-400'
+              ? 'bg-amber-500 text-white shadow-sm'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <Clock className="w-4 h-4" />
-          <span>Pending Intake Slips</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span>Pending</span>
+          <span className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
             statementMode === 'pending'
               ? 'bg-amber-600 text-white'
               : pendingCount > 0
@@ -952,14 +952,14 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         <button
           type="button"
           onClick={() => setStatementMode('all')}
-          className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all hidden sm:flex items-center gap-1.5 ${
+          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
             statementMode === 'all'
-              ? 'bg-amber-500 text-white shadow-sm ring-1 ring-amber-400'
+              ? 'bg-amber-500 text-white shadow-sm'
               : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <span>All Slips</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+          <span>All</span>
+          <span className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
             statementMode === 'all' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'
           }`}>
             {settledCount + pendingCount}
