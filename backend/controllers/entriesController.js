@@ -288,11 +288,11 @@ async function createEntry(req, res, next) {
           if (!isNaN(parsed) && parsed > 0) {
             dailySlNo = parsed;
             const existingCheck = await client.query(
-              'SELECT id FROM entries WHERE branch_id = $1 AND daily_sl_no = $2',
-              [branchId, dailySlNo]
+              'SELECT id FROM entries WHERE branch_id = $1 AND entry_date = $2 AND daily_sl_no = $3',
+              [branchId, entryDate, dailySlNo]
             );
             if (existingCheck.rows.length > 0) {
-              const err = new Error(`Slip #${dailySlNo} already exists in this branch. Please enter a different slip number.`);
+              const err = new Error(`Slip #${dailySlNo} already exists for this date in this branch. Please enter a different slip number.`);
               err.status = 409;
               throw err;
             }
@@ -304,9 +304,9 @@ async function createEntry(req, res, next) {
             `
             SELECT COALESCE(MAX(daily_sl_no), 0) + 1 AS next_sl_no
             FROM entries
-            WHERE branch_id = $1
+            WHERE branch_id = $1 AND entry_date = $2
             `,
-            [branchId]
+            [branchId, entryDate]
           );
           dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
         }
