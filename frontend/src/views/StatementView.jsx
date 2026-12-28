@@ -453,45 +453,25 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
             lot.isMixed && lot.avgRate ? ` (Avg: ₹${lot.avgRate}/kg)` : ''
           }\n`;
         });
-        block += '\n';
       }
+      const entryIceKg = parseFloat(entry.ice_water_kg) || 0;
+      block += `   Ice: ${Number(entryIceKg).toLocaleString()} kg | Net: ${Number(entryNetKg).toLocaleString()} kg | Boxes: ${Number(entryBoxes).toLocaleString()}\n\n`;
       return block;
-    };
-
-    const appendTotalsFooter = (totalIce, totalNet, totalBoxes) => {
-      return (
-        `Total ice: ${Number(totalIce).toLocaleString()} kg\n` +
-        `Total net: ${Number(totalNet).toLocaleString()} kg\n` +
-        `Total box: ${Number(totalBoxes).toLocaleString()} ${totalBoxes === 1 ? 'box' : 'boxes'}`
-      );
     };
 
     if (shareEntry) {
       const entryDateStr = shareEntry.entry_date ? shareEntry.entry_date.split('T')[0] : fromDate;
       let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nDate: ${formatDisplayDate(entryDateStr)}\nParty: ${shareEntry.party_name}\n\n`;
       msg += formatSlipLine(shareEntry, 0, false);
-      const { totalBoxes } = getEntryBoxStats(shareEntry);
-      msg += appendTotalsFooter(
-        parseFloat(shareEntry.ice_water_kg) || 0,
-        parseFloat(shareEntry.net_kg) || 0,
-        totalBoxes
-      );
-      return msg;
+      return msg.trimEnd();
     }
 
     if (!shareParty) {
       let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nProcurement Statement · ${dateLabel}\nBranch: ${activeBranch?.branch_name || 'Ullal'}\n\n`;
-      let totalIce = 0;
-      let totalNet = 0;
-      let totalBoxes = 0;
       filteredEntries.forEach((e, idx) => {
-        totalIce += parseFloat(e.ice_water_kg) || 0;
-        totalNet += parseFloat(e.net_kg) || 0;
-        totalBoxes += getEntryBoxStats(e).totalBoxes;
         msg += formatSlipLine(e, idx, true);
       });
-      msg += `Total slips: ${filteredEntries.length}\n${appendTotalsFooter(totalIce, totalNet, totalBoxes)}`;
-      return msg;
+      return msg.trimEnd();
     }
 
     const partyEntries = combinedEntries.filter((e) => {
@@ -500,19 +480,12 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     });
 
     let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\n${dateLabel}\nParty: ${shareParty}\n\n`;
-    let partyTotalIce = 0;
-    let partyTotalNet = 0;
-    let partyTotalBoxes = 0;
 
     partyEntries.forEach((e, idx) => {
-      partyTotalIce += parseFloat(e.ice_water_kg) || 0;
-      partyTotalNet += parseFloat(e.net_kg) || 0;
-      partyTotalBoxes += getEntryBoxStats(e).totalBoxes;
       msg += formatSlipLine(e, idx, false);
     });
 
-    msg += appendTotalsFooter(partyTotalIce, partyTotalNet, partyTotalBoxes);
-    return msg;
+    return msg.trimEnd();
   }, [shareEntry, shareParty, fromDate, toDate, combinedEntries, filteredEntries, activeBranch]);
 
   const handleOpenShare = (targetPartyOverride = null, targetEntry = null) => {
