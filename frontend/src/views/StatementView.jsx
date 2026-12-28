@@ -251,7 +251,8 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
   const [fromDate, setFromDate] = useState(TODAY);
   const [toDate, setToDate] = useState(TODAY);
   const [selectedParty, setSelectedParty] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Rate pending' | 'Rate set'
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [showMobileFilters, setShowMobileFilters] = useState(false); // 'All' | 'Rate pending' | 'Rate set'
   const [searchQuery, setSearchQuery] = useState('');
 
   // WhatsApp Share Modal state
@@ -452,45 +453,25 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
             lot.isMixed && lot.avgRate ? ` (Avg: ₹${lot.avgRate}/kg)` : ''
           }\n`;
         });
-        block += '\n';
       }
+      const entryIceKg = parseFloat(entry.ice_water_kg) || 0;
+      block += `   Ice: ${Number(entryIceKg).toLocaleString()} kg | Net: ${Number(entryNetKg).toLocaleString()} kg | Boxes: ${Number(entryBoxes).toLocaleString()}\n\n`;
       return block;
-    };
-
-    const appendTotalsFooter = (totalIce, totalNet, totalBoxes) => {
-      return (
-        `Total ice: ${Number(totalIce).toLocaleString()} kg\n` +
-        `Total net: ${Number(totalNet).toLocaleString()} kg\n` +
-        `Total box: ${Number(totalBoxes).toLocaleString()} ${totalBoxes === 1 ? 'box' : 'boxes'}`
-      );
     };
 
     if (shareEntry) {
       const entryDateStr = shareEntry.entry_date ? shareEntry.entry_date.split('T')[0] : fromDate;
       let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nDate: ${formatDisplayDate(entryDateStr)}\nParty: ${shareEntry.party_name}\n\n`;
       msg += formatSlipLine(shareEntry, 0, false);
-      const { totalBoxes } = getEntryBoxStats(shareEntry);
-      msg += appendTotalsFooter(
-        parseFloat(shareEntry.ice_water_kg) || 0,
-        parseFloat(shareEntry.net_kg) || 0,
-        totalBoxes
-      );
-      return msg;
+      return msg.trimEnd();
     }
 
     if (!shareParty) {
       let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\nProcurement Statement · ${dateLabel}\nBranch: ${activeBranch?.branch_name || 'Ullal'}\n\n`;
-      let totalIce = 0;
-      let totalNet = 0;
-      let totalBoxes = 0;
       filteredEntries.forEach((e, idx) => {
-        totalIce += parseFloat(e.ice_water_kg) || 0;
-        totalNet += parseFloat(e.net_kg) || 0;
-        totalBoxes += getEntryBoxStats(e).totalBoxes;
         msg += formatSlipLine(e, idx, true);
       });
-      msg += `Total slips: ${filteredEntries.length}\n${appendTotalsFooter(totalIce, totalNet, totalBoxes)}`;
-      return msg;
+      return msg.trimEnd();
     }
 
     const partyEntries = combinedEntries.filter((e) => {
@@ -499,19 +480,12 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
     });
 
     let msg = `Indo Fish Meal & Oil Co. Pvt. Ltd.\n${dateLabel}\nParty: ${shareParty}\n\n`;
-    let partyTotalIce = 0;
-    let partyTotalNet = 0;
-    let partyTotalBoxes = 0;
 
     partyEntries.forEach((e, idx) => {
-      partyTotalIce += parseFloat(e.ice_water_kg) || 0;
-      partyTotalNet += parseFloat(e.net_kg) || 0;
-      partyTotalBoxes += getEntryBoxStats(e).totalBoxes;
       msg += formatSlipLine(e, idx, false);
     });
 
-    msg += appendTotalsFooter(partyTotalIce, partyTotalNet, partyTotalBoxes);
-    return msg;
+    return msg.trimEnd();
   }, [shareEntry, shareParty, fromDate, toDate, combinedEntries, filteredEntries, activeBranch]);
 
   const handleOpenShare = (targetPartyOverride = null, targetEntry = null) => {
@@ -853,7 +827,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
   };
 
   return (
-    <div className="space-y-4 w-full">
+    <div className="space-y-3 w-full">
       {/* Header */}
       <div className="light-card p-4 rounded-2xl flex items-center justify-between">
         <div>
@@ -907,20 +881,20 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         </div>
       )}
 
-      {/* Primary Statement / Report Mode Selector: Settled Statements vs Pending Intake Slips */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      {/* Primary Statement / Report Mode Selector */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setStatementMode('settled')}
-          className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
             statementMode === 'settled'
-              ? 'bg-amber-500 text-white shadow-sm ring-1 ring-amber-400'
+              ? 'bg-amber-500 text-white shadow-sm'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <FileCheck className="w-4 h-4" />
-          <span>Settled Statement</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+          <FileCheck className="w-3.5 h-3.5 shrink-0" />
+          <span>Settled</span>
+          <span className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
             statementMode === 'settled' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'
           }`}>
             {settledCount}
@@ -930,15 +904,15 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         <button
           type="button"
           onClick={() => setStatementMode('pending')}
-          className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
             statementMode === 'pending'
-              ? 'bg-amber-500 text-white shadow-sm ring-1 ring-amber-400'
+              ? 'bg-amber-500 text-white shadow-sm'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <Clock className="w-4 h-4" />
-          <span>Pending Intake Slips</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+          <Clock className="w-3.5 h-3.5 shrink-0" />
+          <span>Pending</span>
+          <span className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
             statementMode === 'pending'
               ? 'bg-amber-600 text-white'
               : pendingCount > 0
@@ -952,14 +926,14 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         <button
           type="button"
           onClick={() => setStatementMode('all')}
-          className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all hidden sm:flex items-center gap-1.5 ${
+          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
             statementMode === 'all'
-              ? 'bg-amber-500 text-white shadow-sm ring-1 ring-amber-400'
+              ? 'bg-amber-500 text-white shadow-sm'
               : 'bg-white text-slate-500 border border-slate-200 hover:bg-slate-50'
           }`}
         >
-          <span>All Slips</span>
-          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+          <span>All</span>
+          <span className={`text-[10px] px-1.5 rounded-full font-mono font-bold ${
             statementMode === 'all' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600'
           }`}>
             {settledCount + pendingCount}
@@ -967,93 +941,39 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         </button>
       </div>
 
+      {/* Mobile Compact Filter Toggle Bar */}
+      <div className="sm:hidden flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+        <div className="text-[11px] font-semibold text-slate-600 truncate">
+          {fromDate === toDate ? fromDate : `${fromDate} → ${toDate}`}
+          {selectedParty ? ` · ${selectedParty}` : ''}
+          {statusFilter !== 'All' ? ` · ${statusFilter}` : ''}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMobileFilters((v) => !v)}
+          className="text-[11px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg shrink-0"
+        >
+          {showMobileFilters ? 'Hide Filters' : 'Filters'}
+        </button>
+      </div>
+
       {/* Filter Control Box */}
-      <div className="light-card p-4 rounded-2xl space-y-3">
-        {/* Preset chips */}
-        <div className="flex gap-1.5 overflow-x-auto">
+      <div className={`light-card p-2.5 sm:p-3 rounded-xl space-y-2 ${showMobileFilters ? 'block' : 'hidden sm:block'}`}>
+        {/* Top Row: Quick Date Presets + Reset */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
             ['today', 'Today'],
             ['yesterday', 'Yesterday'],
-            ['7days', 'Last 7 days'],
+            ['7days', '7 Days'],
             ['month', 'This Month'],
           ].map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setDatePreset(key)}
-              className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 whitespace-nowrap"
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 whitespace-nowrap transition-colors"
             >
               {label}
-            </button>
-          ))}
-        </div>
-
-        {/* From - To date inputs */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3">
-          <div className="min-w-0">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-              From
-            </label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
-              style={{ minWidth: 0, maxWidth: '100%' }}
-            />
-          </div>
-          <div className="min-w-0">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-              To
-            </label>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
-              style={{ minWidth: 0, maxWidth: '100%' }}
-            />
-          </div>
-        </div>
-
-        {/* Party dropdown and search query */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select
-            value={selectedParty}
-            onChange={(e) => setSelectedParty(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
-          >
-            <option value="">All Parties</option>
-            {partiesInEntries.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="text"
-            placeholder="Search vehicle, remarks"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800"
-          />
-        </div>
-
-        {/* Status filter chips */}
-        <div className="flex gap-1.5 pt-1">
-          {['All', 'Rate pending', 'Rate set'].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setStatusFilter(s)}
-              className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all ${
-                statusFilter === s
-                  ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              {s}
             </button>
           ))}
           <button
@@ -1064,75 +984,135 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
               setStatusFilter('All');
               setSearchQuery('');
             }}
-            className="text-xs font-semibold px-3 py-1.5 rounded-xl text-slate-500 hover:text-slate-800 ml-auto"
+            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 ml-auto whitespace-nowrap transition-colors"
           >
             Reset
           </button>
         </div>
-      </div>
 
-      {/* Summary Stats Row */}
-      <div className="grid grid-cols-3 gap-2">
-        <div className="light-card p-3 rounded-xl text-center">
-          <span className="text-xl font-black font-mono text-slate-900 block">
-            {filteredEntries.length}
-          </span>
-          <span className="text-[11px] text-slate-500">Entries</span>
-        </div>
-        <div className="light-card p-3 rounded-xl text-center">
-          <span className="text-xl font-black font-mono text-blue-700 block">
-            {filteredEntries.length} / {filteredEntries.length}
-          </span>
-          <span className="text-[11px] text-slate-500">Weighed</span>
-        </div>
-        <div className="light-card p-3 rounded-xl text-center">
-          <span className="text-xl font-black font-mono text-slate-900 block">
-            {Number(totalNetKg).toLocaleString()}
-          </span>
-          <span className="text-[11px] text-slate-500">Net kg</span>
-        </div>
-      </div>
-
-      {/* Top Action Bar: WhatsApp Share, Excel Export, PDF Export (Prominent at top so user never needs to scroll) */}
-      <div className="light-card p-4 rounded-2xl bg-gradient-to-r from-emerald-50/50 via-white to-amber-50/30 border border-slate-200 shadow-2xs space-y-2.5">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleOpenShare()}
-            className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
-          >
-            <Send className="w-4 h-4" />
-            <span>Send to client on WhatsApp</span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 shadow-2xs flex items-center justify-center gap-1.5 transition-all"
+        {/* Middle Row: Dates, Party, Search */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              From
+            </label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              To
+            </label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              Party
+            </label>
+            <select
+              value={selectedParty}
+              onChange={(e) => setSelectedParty(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500"
             >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Excel Export</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleExportPDF}
-              className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 shadow-2xs flex items-center justify-center gap-1.5 transition-all"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-500" />
-              <span>PDF Export</span>
-            </button>
+              <option value="">All Parties</option>
+              {partiesInEntries.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              Search
+            </label>
+            <input
+              type="text"
+              placeholder="Vehicle, remarks..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            />
           </div>
         </div>
 
-        <div className="text-[11px] text-slate-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 pt-1 border-t border-slate-100">
-          <span>
-            {selectedParty ? `Filtered for Client: ${selectedParty}` : 'Choose a client in the filter or pick in the next step.'}
-          </span>
-          <span className="text-[10px] uppercase font-bold text-slate-400">
-            {fromDate === toDate ? `Daily Report · ${fromDate}` : `Period Report · ${fromDate} to ${toDate}`}
-          </span>
+        {/* Bottom Row: Status filter chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {['All', 'Rate pending', 'Rate set'].map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatusFilter(s)}
+              className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap transition-all ${
+                statusFilter === s
+                  ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              {s}
+            </button>
+          ))}
         </div>
+      </div>
+
+      {/* Compact Summary Strip */}
+      <div className="grid grid-cols-3 divide-x divide-slate-200 bg-white border border-slate-200 rounded-xl py-2">
+        <div className="px-2 text-center">
+          <span className="text-base sm:text-lg font-black font-mono text-slate-900 leading-tight block">
+            {filteredEntries.length}
+          </span>
+          <span className="text-[10px] font-medium text-slate-500">Entries</span>
+        </div>
+        <div className="px-2 text-center">
+          <span className="text-base sm:text-lg font-black font-mono text-blue-700 leading-tight block">
+            {filteredEntries.length} / {filteredEntries.length}
+          </span>
+          <span className="text-[10px] font-medium text-slate-500">Weighed</span>
+        </div>
+        <div className="px-2 text-center">
+          <span className="text-base sm:text-lg font-black font-mono text-slate-900 leading-tight block">
+            {Number(totalNetKg).toLocaleString()}
+          </span>
+          <span className="text-[10px] font-medium text-slate-500">Net kg</span>
+        </div>
+      </div>
+
+      {/* Flat Action Row: WhatsApp Share, Excel Export, PDF Export (single row on all screens) */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleOpenShare()}
+          className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap transition-all active:scale-[0.98]"
+        >
+          <Send className="w-3.5 h-3.5 shrink-0" />
+          <span>WhatsApp</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleExportExcel}
+          className="py-2.5 px-3 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all"
+        >
+          <Download className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+          <span>Excel</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleExportPDF}
+          className="py-2.5 px-3 rounded-xl border border-slate-200 bg-white font-bold text-xs text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 whitespace-nowrap transition-all"
+        >
+          <Printer className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+          <span>PDF</span>
+        </button>
       </div>
 
       {/* Procurement Slips Section (Header + Cards / Table Switcher) */}
@@ -1214,7 +1194,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
               const rateInfo = getRateSummary(entry);
 
               return (
-                <div key={entry.id} className="light-card p-4 rounded-2xl space-y-2.5">
+                <div key={entry.id} className="light-card p-3 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center font-mono font-bold text-xs">
@@ -1273,23 +1253,23 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-slate-100">
                     <button
                       type="button"
                       onClick={() => handleOpenShare(entry.party_name, entry)}
-                      className="flex-1 min-w-[95px] py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                      className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors"
                       title="Send this rate slip on WhatsApp"
                     >
-                      <Send className="w-3.5 h-3.5" />
+                      <Send className="w-3.5 h-3.5 shrink-0" />
                       <span>WhatsApp</span>
                     </button>
                     {onEditEntry && (
                       <button
                         type="button"
                         onClick={() => onEditEntry(entry)}
-                        className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-100 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                        className="flex-1 py-1.5 px-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-bold text-[11px] hover:bg-slate-100 flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors"
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+                        <Edit3 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                         <span>Edit Slip</span>
                       </button>
                     )}
@@ -1298,18 +1278,18 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                         <button
                           type="button"
                           onClick={() => onNavigateToRates(entry.id)}
-                          className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                          className="flex-1 py-1.5 px-2 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-all active:scale-95"
                         >
-                          <IndianRupee className="w-3.5 h-3.5" />
+                          <IndianRupee className="w-3.5 h-3.5 shrink-0" />
                           <span>Set Rate</span>
                         </button>
                       ) : (
                         <button
                           type="button"
                           onClick={() => onNavigateToRates(entry.id)}
-                          className="flex-1 min-w-[85px] py-2 px-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs hover:bg-amber-50 flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                          className="flex-1 py-1.5 px-2 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold text-[11px] hover:bg-amber-50 flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors"
                         >
-                          <IndianRupee className="w-3.5 h-3.5 text-amber-600" />
+                          <IndianRupee className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                           <span>Edit Rates</span>
                         </button>
                       )
@@ -1321,11 +1301,11 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
                           ev.stopPropagation();
                           setDeleteTarget(entry);
                         }}
-                        className="py-2 px-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs hover:bg-rose-100 flex items-center justify-center gap-1 shadow-2xs transition-colors ml-auto sm:ml-0"
+                        className="py-1.5 px-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[11px] hover:bg-rose-100 flex items-center justify-center gap-1 whitespace-nowrap shadow-2xs transition-colors shrink-0"
                         title="Delete Slip"
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                        <span className="sm:inline">Delete</span>
+                        <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        <span className="hidden sm:inline">Delete</span>
                       </button>
                     )}
                   </div>
