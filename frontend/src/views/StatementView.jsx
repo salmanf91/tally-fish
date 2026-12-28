@@ -853,7 +853,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
   };
 
   return (
-    <div className="space-y-4 w-full">
+    <div className="space-y-3 w-full">
       {/* Header */}
       <div className="light-card p-4 rounded-2xl flex items-center justify-between">
         <div>
@@ -968,7 +968,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       </div>
 
       {/* Filter Control Box */}
-      <div className="light-card p-4 rounded-2xl space-y-3">
+      <div className="light-card p-3 rounded-xl space-y-2">
         {/* Preset chips */}
         <div className="flex gap-1.5 overflow-x-auto">
           {[
@@ -1094,7 +1094,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       </div>
 
       {/* Top Action Bar: WhatsApp Share, Excel Export, PDF Export (Prominent at top so user never needs to scroll) */}
-      <div className="light-card p-4 rounded-2xl bg-gradient-to-r from-emerald-50/50 via-white to-amber-50/30 border border-slate-200 shadow-2xs space-y-2.5">
+      <div className="light-card p-3 rounded-xl bg-gradient-to-r from-emerald-50/50 via-white to-amber-50/30 border border-slate-200 shadow-2xs space-y-2">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <button
             type="button"
@@ -1214,7 +1214,7 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
               const rateInfo = getRateSummary(entry);
 
               return (
-                <div key={entry.id} className="light-card p-4 rounded-2xl space-y-2.5">
+                <div key={entry.id} className="light-card p-3 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center font-mono font-bold text-xs">
