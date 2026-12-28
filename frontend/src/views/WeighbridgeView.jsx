@@ -1290,7 +1290,8 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                           </button>
                         </div>
 
-                        {/* Calculated Box Weight: (Net Weight / Total Boxes) * Individual Box Count (Manually Editable) */}
+                        {/* Calculated Box Weight: shown once per box group (pi === 0) */}
+                        {pi === 0 && (
                         <div className="flex flex-wrap items-center justify-between gap-2 pl-2 pr-1 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]">
                           <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
                             <span className="font-bold text-slate-600">Box Weight:</span>
@@ -1331,6 +1332,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                             <span className="text-[10px] font-semibold text-slate-500">kg</span>
                           </div>
                         </div>
+                        )}
                       </div>
                     );
                   })}
