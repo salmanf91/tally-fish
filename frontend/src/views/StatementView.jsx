@@ -251,7 +251,8 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
   const [fromDate, setFromDate] = useState(TODAY);
   const [toDate, setToDate] = useState(TODAY);
   const [selectedParty, setSelectedParty] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Rate pending' | 'Rate set'
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [showMobileFilters, setShowMobileFilters] = useState(false); // 'All' | 'Rate pending' | 'Rate set'
   const [searchQuery, setSearchQuery] = useState('');
 
   // WhatsApp Share Modal state
@@ -967,8 +968,24 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
         </button>
       </div>
 
+      {/* Mobile Compact Filter Toggle Bar */}
+      <div className="sm:hidden flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+        <div className="text-[11px] font-semibold text-slate-600 truncate">
+          {fromDate === toDate ? fromDate : `${fromDate} → ${toDate}`}
+          {selectedParty ? ` · ${selectedParty}` : ''}
+          {statusFilter !== 'All' ? ` · ${statusFilter}` : ''}
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowMobileFilters((v) => !v)}
+          className="text-[11px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg shrink-0"
+        >
+          {showMobileFilters ? 'Hide Filters' : 'Filters'}
+        </button>
+      </div>
+
       {/* Filter Control Box */}
-      <div className="light-card p-2.5 sm:p-3 rounded-xl space-y-2">
+      <div className={`light-card p-2.5 sm:p-3 rounded-xl space-y-2 ${showMobileFilters ? 'block' : 'hidden sm:block'}`}>
         {/* Top Row: Quick Date Presets + Reset */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
