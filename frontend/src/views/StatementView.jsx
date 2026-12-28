@@ -968,92 +968,22 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
       </div>
 
       {/* Filter Control Box */}
-      <div className="light-card p-3 rounded-xl space-y-2">
-        {/* Preset chips */}
-        <div className="flex gap-1.5 overflow-x-auto">
+      <div className="light-card p-2.5 sm:p-3 rounded-xl space-y-2">
+        {/* Top Row: Quick Date Presets + Reset */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
             ['today', 'Today'],
             ['yesterday', 'Yesterday'],
-            ['7days', 'Last 7 days'],
+            ['7days', '7 Days'],
             ['month', 'This Month'],
           ].map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setDatePreset(key)}
-              className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 whitespace-nowrap"
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 whitespace-nowrap transition-colors"
             >
               {label}
-            </button>
-          ))}
-        </div>
-
-        {/* From - To date inputs */}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3">
-          <div className="min-w-0">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-              From
-            </label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
-              style={{ minWidth: 0, maxWidth: '100%' }}
-            />
-          </div>
-          <div className="min-w-0">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
-              To
-            </label>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-1.5 text-[11px] sm:text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
-              style={{ minWidth: 0, maxWidth: '100%' }}
-            />
-          </div>
-        </div>
-
-        {/* Party dropdown and search query */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select
-            value={selectedParty}
-            onChange={(e) => setSelectedParty(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
-          >
-            <option value="">All Parties</option>
-            {partiesInEntries.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="text"
-            placeholder="Search vehicle, remarks"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800"
-          />
-        </div>
-
-        {/* Status filter chips */}
-        <div className="flex gap-1.5 pt-1">
-          {['All', 'Rate pending', 'Rate set'].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setStatusFilter(s)}
-              className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all ${
-                statusFilter === s
-                  ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              {s}
             </button>
           ))}
           <button
@@ -1064,10 +994,83 @@ export default function StatementView({ onNavigateToRates, onNewEntry, onEditEnt
               setStatusFilter('All');
               setSearchQuery('');
             }}
-            className="text-xs font-semibold px-3 py-1.5 rounded-xl text-slate-500 hover:text-slate-800 ml-auto"
+            className="text-[11px] font-semibold px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 ml-auto whitespace-nowrap transition-colors"
           >
             Reset
           </button>
+        </div>
+
+        {/* Middle Row: Dates, Party, Search */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              From
+            </label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              To
+            </label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full min-w-0 max-w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500 box-border"
+            />
+          </div>
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              Party
+            </label>
+            <select
+              value={selectedParty}
+              onChange={(e) => setSelectedParty(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            >
+              <option value="">All Parties</option>
+              {partiesInEntries.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              Search
+            </label>
+            <input
+              type="text"
+              placeholder="Vehicle, remarks..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            />
+          </div>
+        </div>
+
+        {/* Bottom Row: Status filter chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {['All', 'Rate pending', 'Rate set'].map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatusFilter(s)}
+              className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap transition-all ${
+                statusFilter === s
+                  ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              {s}
+            </button>
+          ))}
         </div>
       </div>
 
