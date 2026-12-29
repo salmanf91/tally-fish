@@ -1351,8 +1351,8 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                     return (
                       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px]">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-bold text-amber-900 truncate">
-                            Final Box Weight ({lineBoxCount} {lineBoxCount === 1 ? 'box' : 'boxes'})
+                          <span className="font-bold text-amber-900 whitespace-nowrap">
+                            Box Wt ({lineBoxCount}b)
                           </span>
                           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                             isGroupManual ? 'text-amber-800 bg-amber-100' : 'text-slate-500 bg-white/80'
