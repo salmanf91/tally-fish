@@ -1115,9 +1115,9 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
             </div>
           </div>
 
-          {/* Calculated Net Weight Card */}
+          {/* Calculated Net Weight Bar */}
           <div
-            className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition-all ${
+            className={`px-3 py-2 rounded-xl border transition-all ${
               weightsValid
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                 : (emptyVal >= loadedVal && loadedVal > 0) || (loadedVal > 0 && emptyVal > 0 && netWeight < 0)
@@ -1125,35 +1125,32 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 : 'bg-slate-100 border-slate-200 text-slate-700'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider opacity-80">
-                  Net Weight (Calculated)
-                </div>
-                <div className="font-mono text-xs opacity-75 mt-0.5">
-                  {Number(loadedVal).toLocaleString()} − {Number(emptyVal).toLocaleString()} − {Number(iceVal).toLocaleString()}
-                </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[11px] font-bold uppercase tracking-wider opacity-85 whitespace-nowrap">
+                  Net Weight
+                </span>
+                <span className="font-mono text-[11px] opacity-70 truncate">
+                  ({Number(loadedVal).toLocaleString()} − {Number(emptyVal).toLocaleString()} − {Number(iceVal).toLocaleString()})
+                </span>
               </div>
-              <div className="text-right">
-                <span className="font-mono font-black text-2xl">
+              <div className="text-right shrink-0">
+                <span className="font-mono font-black text-lg sm:text-xl">
                   {loadedVal > 0 || emptyVal > 0 ? Number(netWeight).toLocaleString() : '0'}
                 </span>
-                <span className="text-xs font-semibold ml-1">kg</span>
+                <span className="text-[11px] font-semibold ml-1">kg</span>
               </div>
             </div>
 
-            {/* Validation message */}
-            <div className="text-[11px] font-semibold mt-2 pt-2 border-t border-slate-200/50">
-              {emptyVal >= loadedVal && loadedVal > 0 ? (
-                <span className="text-rose-700">✗ Empty tare cannot be greater than or equal to loaded weight</span>
-              ) : loadedVal > 0 && emptyVal > 0 && netWeight < 0 ? (
-                <span className="text-rose-700">✗ Net weight cannot be negative (ice deduction exceeds payload)</span>
-              ) : weightsValid ? (
-                <span className="text-emerald-700">✓ Valid net weight: {Number(netWeight).toLocaleString()} kg</span>
-              ) : (
-                <span>Enter loaded and empty weights</span>
-              )}
-            </div>
+            {emptyVal >= loadedVal && loadedVal > 0 ? (
+              <div className="text-[10px] font-semibold text-rose-700 mt-1">
+                ✗ Empty tare must be less than loaded weight
+              </div>
+            ) : loadedVal > 0 && emptyVal > 0 && netWeight < 0 ? (
+              <div className="text-[10px] font-semibold text-rose-700 mt-1">
+                ✗ Net weight cannot be negative
+              </div>
+            ) : null}
           </div>
         </div>
 
