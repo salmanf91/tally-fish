@@ -1290,7 +1290,8 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                           </button>
                         </div>
 
-                        {/* Box Weight: clean flat inline row */}
+                        {/* Box Weight: shown per-part only for single-species boxes */}
+                        {line.parts.length === 1 && (
                         <div className="flex items-center justify-between gap-2 pl-2 pr-1 py-1 text-[11px]">
                           <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
                             <span className="font-semibold text-slate-500">Weight</span>
@@ -1331,26 +1332,94 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                             <span className="text-[10px] font-semibold text-slate-500">kg</span>
                           </div>
                         </div>
+                        )}
                       </div>
                     );
                   })}
 
-                  {line.parts.length > 1 && (
-                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px]">
-                      <span className="font-bold text-amber-900">Final Box Weight ({lineBoxCount} {lineBoxCount === 1 ? 'box' : 'boxes'})</span>
-                      <span className="font-mono font-black text-amber-950">
-                        {Math.round(
-                          line.parts.reduce((sum, p) => {
-                            const w = p.manualWeight
-                              ? parseFloat(p.weightKg) || 0
-                              : computeAutoPartWeight(line.boxes, p.pct, line.parts.length) || 0;
-                            return sum + w;
-                          }, 0) * 100
-                        ) / 100}{' '}
-                        kg
-                      </span>
-                    </div>
-                  )}
+                  {line.parts.length > 1 && (() => {
+                    const isGroupManual = line.parts.some((p) => p.manualWeight);
+                    const groupTotalWeight = Math.round(
+                      line.parts.reduce((sum, p) => {
+                        const w = p.manualWeight
+                          ? parseFloat(p.weightKg) || 0
+                          : computeAutoPartWeight(line.boxes, p.pct, line.parts.length) || 0;
+                        return sum + w;
+                      }, 0) * 100
+                    ) / 100;
+
+                    return (
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-bold text-amber-900 truncate">
+                            Final Box Weight ({lineBoxCount} {lineBoxCount === 1 ? 'box' : 'boxes'})
+                          </span>
+                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                            isGroupManual ? 'text-amber-800 bg-amber-100' : 'text-slate-500 bg-white/80'
+                          }`}>
+                            {isGroupManual ? 'Manual' : 'Auto'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isGroupManual && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLines((prev) =>
+                                  prev.map((l, idx) =>
+                                    idx === li
+                                      ? {
+                                          ...l,
+                                          parts: l.parts.map((p) => ({ ...p, manualWeight: false, weightKg: '' })),
+                                        }
+                                      : l
+                                  )
+                                );
+                              }}
+                              className="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-800 hover:bg-amber-100 text-[10px] font-semibold transition-colors"
+                            >
+                              Reset
+                            </button>
+                          )}
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="any"
+                            min="0"
+                            placeholder="0"
+                            value={isGroupManual ? groupTotalWeight : groupTotalWeight || ''}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const totalVal = parseFloat(raw) || 0;
+                              setLines((prev) =>
+                                prev.map((l, idx) => {
+                                  if (idx !== li) return l;
+                                  return {
+                                    ...l,
+                                    parts: l.parts.map((p) => {
+                                      const pct = parseFloat(p.pct) || 0;
+                                      const partKg = Math.round(totalVal * (pct / 100) * 100) / 100;
+                                      return {
+                                        ...p,
+                                        manualWeight: raw !== '',
+                                        weightKg: raw === '' ? '' : String(partKg),
+                                      };
+                                    }),
+                                  };
+                                })
+                              );
+                            }}
+                            className={`w-20 sm:w-24 border rounded-lg px-2 py-1 text-right font-mono font-bold text-xs focus:outline-none focus:ring-1 focus:ring-amber-500 ${
+                              isGroupManual
+                                ? 'bg-white border-amber-400 text-amber-950'
+                                : 'bg-white/90 border-amber-200 text-slate-900'
+                            }`}
+                          />
+                          <span className="text-[10px] font-semibold text-amber-900">kg</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px]">
                     {isOver ? (
