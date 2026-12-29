@@ -820,22 +820,22 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
         </div>
 
         {/* Date Selector & Manual / Optional Slip Number */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="light-card p-4 rounded-2xl">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          <div className="light-card p-2.5 sm:p-4 rounded-xl sm:rounded-2xl min-w-0">
+            <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
               Date
             </label>
             <input
               type="date"
               value={entryDate}
               onChange={(e) => setEntryDate(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
+              className="w-full min-w-0 bg-slate-50 border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
             />
           </div>
-          <div className="light-card p-4 rounded-2xl">
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Slip No <span className="text-slate-400 normal-case font-medium">(Optional)</span>
+          <div className="light-card p-2.5 sm:p-4 rounded-xl sm:rounded-2xl min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-1">
+              <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                Slip No
               </label>
               {slipNo.trim() ? (
                 <button
@@ -945,7 +945,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Popular Vendors
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {popularParties.map((pName) => {
                   const isSelected = partySearch === pName;
                   return (
@@ -953,9 +953,9 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                       key={pName}
                       type="button"
                       onClick={() => setPartySearch(pName)}
-                      className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all active:scale-95 shadow-2xs ${
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap transition-all active:scale-95 ${
                         isSelected
-                          ? 'bg-amber-500 text-white border-amber-500 shadow-sm ring-1 ring-amber-400'
+                          ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
                           : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400 hover:bg-slate-50'
                       }`}
                     >
@@ -1036,15 +1036,15 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Popular Vehicles
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {popularVehicles.map((v) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => setVehicleNo(v)}
-                    className={`text-[11px] font-mono font-bold px-2.5 py-1.5 rounded-xl border whitespace-nowrap transition-all active:scale-95 shadow-2xs ${
+                    className={`text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap transition-all active:scale-95 ${
                       vehicleNo === v
-                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm ring-1 ring-amber-400'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
                         : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
@@ -1057,12 +1057,12 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
         </div>
 
         {/* 2. Weights & Net Weight Section (above Fish & Remarks) */}
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {/* Gross, Tare, Ice/Water Cards with Direct Keyboard Entry */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
             {/* Loaded */}
-            <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
+            <div className="light-card p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1 truncate">
                 Loaded (kg) *
               </label>
               <input
@@ -1074,14 +1074,14 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 placeholder="0"
                 value={grossLoaded}
                 onChange={(e) => setGrossLoaded(e.target.value)}
-                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
+                className="w-full text-base sm:text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 focus:outline-none focus:border-amber-500"
               />
             </div>
 
             {/* Empty */}
-            <div className="light-card p-3.5 rounded-2xl border border-blue-200 bg-blue-50/40 focus-within:ring-2 focus-within:ring-blue-400">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block mb-1">
-                Empty Tare (kg) *
+            <div className="light-card p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-blue-200 bg-blue-50/40 focus-within:ring-2 focus-within:ring-blue-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block mb-1 truncate">
+                Tare (kg) *
               </label>
               <input
                 type="number"
@@ -1092,14 +1092,14 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 placeholder="0"
                 value={emptyTare}
                 onChange={(e) => setEmptyTare(e.target.value)}
-                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
+                className="w-full text-base sm:text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 focus:outline-none focus:border-blue-500"
               />
             </div>
 
-            {/* Ice / Water (Identical style to Loaded box) */}
-            <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
-                Ice / Water Deduction (kg)
+            {/* Ice / Water */}
+            <div className="light-card p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1 truncate">
+                Ice (kg)
               </label>
               <input
                 type="number"
@@ -1107,17 +1107,17 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 min="0"
                 step="any"
                 maxLength={10}
-                placeholder=""
+                placeholder="0"
                 value={iceWater}
                 onChange={(e) => setIceWater(e.target.value)}
-                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
+                className="w-full text-base sm:text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
 
-          {/* Calculated Net Weight Card */}
+          {/* Calculated Net Weight Bar */}
           <div
-            className={`p-4 rounded-2xl border transition-all ${
+            className={`px-3 py-2 rounded-xl border transition-all ${
               weightsValid
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                 : (emptyVal >= loadedVal && loadedVal > 0) || (loadedVal > 0 && emptyVal > 0 && netWeight < 0)
@@ -1125,35 +1125,32 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 : 'bg-slate-100 border-slate-200 text-slate-700'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider opacity-80">
-                  Net Weight (Calculated)
-                </div>
-                <div className="font-mono text-xs opacity-75 mt-0.5">
-                  {Number(loadedVal).toLocaleString()} − {Number(emptyVal).toLocaleString()} − {Number(iceVal).toLocaleString()}
-                </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[11px] font-bold uppercase tracking-wider opacity-85 whitespace-nowrap">
+                  Net Weight
+                </span>
+                <span className="font-mono text-[11px] opacity-70 truncate">
+                  ({Number(loadedVal).toLocaleString()} − {Number(emptyVal).toLocaleString()} − {Number(iceVal).toLocaleString()})
+                </span>
               </div>
-              <div className="text-right">
-                <span className="font-mono font-black text-2xl">
+              <div className="text-right shrink-0">
+                <span className="font-mono font-black text-lg sm:text-xl">
                   {loadedVal > 0 || emptyVal > 0 ? Number(netWeight).toLocaleString() : '0'}
                 </span>
-                <span className="text-xs font-semibold ml-1">kg</span>
+                <span className="text-[11px] font-semibold ml-1">kg</span>
               </div>
             </div>
 
-            {/* Validation message */}
-            <div className="text-[11px] font-semibold mt-2 pt-2 border-t border-slate-200/50">
-              {emptyVal >= loadedVal && loadedVal > 0 ? (
-                <span className="text-rose-700">✗ Empty tare cannot be greater than or equal to loaded weight</span>
-              ) : loadedVal > 0 && emptyVal > 0 && netWeight < 0 ? (
-                <span className="text-rose-700">✗ Net weight cannot be negative (ice deduction exceeds payload)</span>
-              ) : weightsValid ? (
-                <span className="text-emerald-700">✓ Valid net weight: {Number(netWeight).toLocaleString()} kg</span>
-              ) : (
-                <span>Enter loaded and empty weights</span>
-              )}
-            </div>
+            {emptyVal >= loadedVal && loadedVal > 0 ? (
+              <div className="text-[10px] font-semibold text-rose-700 mt-1">
+                ✗ Empty tare must be less than loaded weight
+              </div>
+            ) : loadedVal > 0 && emptyVal > 0 && netWeight < 0 ? (
+              <div className="text-[10px] font-semibold text-rose-700 mt-1">
+                ✗ Net weight cannot be negative
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -1290,7 +1287,8 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                           </button>
                         </div>
 
-                        {/* Box Weight: clean flat inline row */}
+                        {/* Box Weight: shown per-part only for single-species boxes */}
+                        {line.parts.length === 1 && (
                         <div className="flex items-center justify-between gap-2 pl-2 pr-1 py-1 text-[11px]">
                           <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
                             <span className="font-semibold text-slate-500">Weight</span>
@@ -1331,43 +1329,117 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                             <span className="text-[10px] font-semibold text-slate-500">kg</span>
                           </div>
                         </div>
+                        )}
                       </div>
                     );
                   })}
 
-                  {line.parts.length > 1 && (
-                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px]">
-                      <span className="font-bold text-amber-900">Final Box Weight ({lineBoxCount} {lineBoxCount === 1 ? 'box' : 'boxes'})</span>
-                      <span className="font-mono font-black text-amber-950">
-                        {Math.round(
-                          line.parts.reduce((sum, p) => {
-                            const w = p.manualWeight
-                              ? parseFloat(p.weightKg) || 0
-                              : computeAutoPartWeight(line.boxes, p.pct, line.parts.length) || 0;
-                            return sum + w;
-                          }, 0) * 100
-                        ) / 100}{' '}
-                        kg
-                      </span>
-                    </div>
-                  )}
+                  {line.parts.length > 1 && (() => {
+                    const isGroupManual = line.parts.some((p) => p.manualWeight);
+                    const groupTotalWeight = Math.round(
+                      line.parts.reduce((sum, p) => {
+                        const w = p.manualWeight
+                          ? parseFloat(p.weightKg) || 0
+                          : computeAutoPartWeight(line.boxes, p.pct, line.parts.length) || 0;
+                        return sum + w;
+                      }, 0) * 100
+                    ) / 100;
 
-                  <div className="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px]">
+                    return (
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-bold text-amber-900 whitespace-nowrap">
+                            Box Wt ({lineBoxCount}b)
+                          </span>
+                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                            isGroupManual ? 'text-amber-800 bg-amber-100' : 'text-slate-500 bg-white/80'
+                          }`}>
+                            {isGroupManual ? 'Manual' : 'Auto'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isGroupManual && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLines((prev) =>
+                                  prev.map((l, idx) =>
+                                    idx === li
+                                      ? {
+                                          ...l,
+                                          manualGroupWeight: undefined,
+                                          parts: l.parts.map((p) => ({ ...p, manualWeight: false, weightKg: '' })),
+                                        }
+                                      : l
+                                  )
+                                );
+                              }}
+                              className="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-800 hover:bg-amber-100 text-[10px] font-semibold transition-colors"
+                            >
+                              Reset
+                            </button>
+                          )}
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="any"
+                            min="0"
+                            placeholder="0"
+                            value={
+                              isGroupManual && line.manualGroupWeight !== undefined
+                                ? line.manualGroupWeight
+                                : groupTotalWeight || ''
+                            }
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const totalVal = parseFloat(raw) || 0;
+                              setLines((prev) =>
+                                prev.map((l, idx) => {
+                                  if (idx !== li) return l;
+                                  return {
+                                    ...l,
+                                    manualGroupWeight: raw === '' ? undefined : raw,
+                                    parts: l.parts.map((p) => {
+                                      const pct = parseFloat(p.pct) || 0;
+                                      const partKg = Math.round(totalVal * (pct / 100) * 100) / 100;
+                                      return {
+                                        ...p,
+                                        manualWeight: raw !== '',
+                                        weightKg: raw === '' ? '' : String(partKg),
+                                      };
+                                    }),
+                                  };
+                                })
+                              );
+                            }}
+                            className={`w-20 sm:w-24 border rounded-lg px-2 py-1 text-right font-mono font-bold text-xs focus:outline-none focus:ring-1 focus:ring-amber-500 ${
+                              isGroupManual
+                                ? 'bg-white border-amber-400 text-amber-950'
+                                : 'bg-white/90 border-amber-200 text-slate-900'
+                            }`}
+                          />
+                          <span className="text-[10px] font-semibold text-amber-900">kg</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
                     {isOver ? (
                       <span className="text-rose-700 font-bold">
-                        ✗ Mix exceeds 100% (currently {totalPct}%)
+                        ✗ {totalPct}% (max 100%)
                       </span>
                     ) : isComplete ? (
                       <span className="text-emerald-700 font-semibold">
-                        ✓ 100% complete
+                        ✓ 100%
                       </span>
                     ) : hasAnyPct ? (
                       <span className="text-amber-700 font-bold">
-                        Mix must total 100% (currently {totalPct}%)
+                        {totalPct}% / 100%
                       </span>
                     ) : (
                       <span className="text-slate-400">
-                        Enter mix %
+                        Enter %
                       </span>
                     )}
 
@@ -1376,18 +1448,18 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                         <button
                           type="button"
                           onClick={() => setMixTargetIndex(null)}
-                          className="text-slate-500 hover:text-slate-700 font-semibold underline"
+                          className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold"
                         >
-                          Cancel mix
+                          Cancel
                         </button>
                       ) : null
                     ) : (
                       <button
                         type="button"
                         onClick={() => setMixTargetIndex(mixTargetIndex === li ? null : li)}
-                        className="text-amber-700 hover:text-amber-800 font-semibold underline"
+                        className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 font-semibold whitespace-nowrap"
                       >
-                        {mixTargetIndex === li ? 'Cancel mix' : '+ Mix another fish in this box'}
+                        {mixTargetIndex === li ? 'Cancel' : '+ Mix fish'}
                       </button>
                     )}
                   </div>
@@ -1437,13 +1509,13 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                   Popular Species
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {popularFish.map((chip) => (
                     <button
                       key={chip}
                       type="button"
                       onClick={() => handleAddFish(chip)}
-                      className="touch-key text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 active:scale-95 shadow-2xs transition-all"
+                      className="touch-key text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 active:scale-95 whitespace-nowrap transition-all"
                     >
                       + {chip}
                     </button>
@@ -1451,7 +1523,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                   <button
                     type="button"
                     onClick={() => setShowOtherInput(!showOtherInput)}
-                    className="touch-key text-xs font-semibold px-3 py-1.5 rounded-xl border border-dashed border-slate-300 text-slate-600 hover:border-amber-400 hover:text-amber-800 active:scale-95 transition-all"
+                    className="touch-key text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-dashed border-slate-300 text-slate-600 hover:border-amber-400 hover:text-amber-800 active:scale-95 whitespace-nowrap transition-all"
                   >
                     Other…
                   </button>
