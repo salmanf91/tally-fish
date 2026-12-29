@@ -289,7 +289,7 @@ async function createEntry(req, res, next) {
             dailySlNo = parsed;
             const existingCheck = await client.query(
               'SELECT id FROM entries WHERE branch_id = $1 AND entry_date = $2 AND daily_sl_no = $3',
-              [branchId, entryDate, dailySlNo]
+              [branchId, targetDate, dailySlNo]
             );
             if (existingCheck.rows.length > 0) {
               const err = new Error(`Slip #${dailySlNo} already exists for this date in this branch. Please enter a different slip number.`);
@@ -306,7 +306,7 @@ async function createEntry(req, res, next) {
             FROM entries
             WHERE branch_id = $1 AND entry_date = $2
             `,
-            [branchId, entryDate]
+            [branchId, targetDate]
           );
           dailySlNo = parseInt(serialRes.rows[0].next_sl_no, 10);
         }
