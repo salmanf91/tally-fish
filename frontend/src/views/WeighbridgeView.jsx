@@ -1210,23 +1210,13 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               return (
                 <div key={li} className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   {line.parts.map((part, pi) => {
-                    const autoWeight =
-                      pi === 0 && line.parts.length > 1
-                        ? computeAutoPartWeight(line.boxes, 100, 1)
-                        : computeAutoPartWeight(line.boxes, part.pct, line.parts.length);
+                    const autoWeight = computeAutoPartWeight(line.boxes, part.pct, line.parts.length);
                     const displayedWeight = part.manualWeight
                       ? part.weightKg
                       : autoWeight !== null
                       ? String(autoWeight)
                       : '';
-                    const pctVal =
-                      pi === 0 && line.parts.length > 1
-                        ? 100
-                        : part.pct !== ''
-                        ? parseFloat(part.pct) || 0
-                        : line.parts.length === 1
-                        ? 100
-                        : 0;
+                    const pctVal = part.pct !== '' ? parseFloat(part.pct) || 0 : line.parts.length === 1 ? 100 : 0;
                     const effectiveBoxes = lineBoxCount > 0 ? Math.round(lineBoxCount * (pctVal / 100) * 100) / 100 : 0;
 
                     return (
@@ -1300,8 +1290,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                           </button>
                         </div>
 
-                        {/* Calculated Box Weight: shown once per box group (pi === 0) */}
-                        {pi === 0 && (
+                        {/* Calculated Box Weight: (Net Weight / Total Boxes) * Individual Box Count (Manually Editable) */}
                         <div className="flex flex-wrap items-center justify-between gap-2 pl-2 pr-1 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]">
                           <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
                             <span className="font-bold text-slate-600">Box Weight:</span>
@@ -1342,10 +1331,26 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                             <span className="text-[10px] font-semibold text-slate-500">kg</span>
                           </div>
                         </div>
-                        )}
                       </div>
                     );
                   })}
+
+                  {line.parts.length > 1 && (
+                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px]">
+                      <span className="font-bold text-amber-900">Final Box Weight ({lineBoxCount} {lineBoxCount === 1 ? 'box' : 'boxes'})</span>
+                      <span className="font-mono font-black text-amber-950">
+                        {Math.round(
+                          line.parts.reduce((sum, p) => {
+                            const w = p.manualWeight
+                              ? parseFloat(p.weightKg) || 0
+                              : computeAutoPartWeight(line.boxes, p.pct, line.parts.length) || 0;
+                            return sum + w;
+                          }, 0) * 100
+                        ) / 100}{' '}
+                        kg
+                      </span>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px]">
                     {isOver ? (
