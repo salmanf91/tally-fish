@@ -820,22 +820,22 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
         </div>
 
         {/* Date Selector & Manual / Optional Slip Number */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="light-card p-4 rounded-2xl">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          <div className="light-card p-2.5 sm:p-4 rounded-xl sm:rounded-2xl min-w-0">
+            <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
               Date
             </label>
             <input
               type="date"
               value={entryDate}
               onChange={(e) => setEntryDate(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
+              className="w-full min-w-0 bg-slate-50 border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500"
             />
           </div>
-          <div className="light-card p-4 rounded-2xl">
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Slip No <span className="text-slate-400 normal-case font-medium">(Optional)</span>
+          <div className="light-card p-2.5 sm:p-4 rounded-xl sm:rounded-2xl min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-1">
+              <label className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                Slip No
               </label>
               {slipNo.trim() ? (
                 <button
