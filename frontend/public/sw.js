@@ -3,7 +3,7 @@
  * Standalone PWA offline cache, App Shell lifecycle, and W3C Web Push handling
  */
 
-const CACHE_NAME = 'tally-fish-v4';
+const CACHE_NAME = 'tally-fish-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -115,7 +115,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App Shell & Static assets: Cache-first / Stale-while-revalidate
+  // HTML / Navigation requests: Network-first so new deployments appear immediately
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse.ok) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Static assets (hashed JS/CSS/images): Cache-first / Stale-while-revalidate
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       const fetchPromise = fetch(request)
