@@ -1370,6 +1370,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                                     idx === li
                                       ? {
                                           ...l,
+                                          manualGroupWeight: undefined,
                                           parts: l.parts.map((p) => ({ ...p, manualWeight: false, weightKg: '' })),
                                         }
                                       : l
@@ -1387,7 +1388,11 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                             step="any"
                             min="0"
                             placeholder="0"
-                            value={isGroupManual ? groupTotalWeight : groupTotalWeight || ''}
+                            value={
+                              isGroupManual && line.manualGroupWeight !== undefined
+                                ? line.manualGroupWeight
+                                : groupTotalWeight || ''
+                            }
                             onChange={(e) => {
                               const raw = e.target.value;
                               const totalVal = parseFloat(raw) || 0;
@@ -1396,6 +1401,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                                   if (idx !== li) return l;
                                   return {
                                     ...l,
+                                    manualGroupWeight: raw === '' ? undefined : raw,
                                     parts: l.parts.map((p) => {
                                       const pct = parseFloat(p.pct) || 0;
                                       const partKg = Math.round(totalVal * (pct / 100) * 100) / 100;
