@@ -945,7 +945,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Popular Vendors
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {popularParties.map((pName) => {
                   const isSelected = partySearch === pName;
                   return (
@@ -953,9 +953,9 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                       key={pName}
                       type="button"
                       onClick={() => setPartySearch(pName)}
-                      className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-all active:scale-95 shadow-2xs ${
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap transition-all active:scale-95 ${
                         isSelected
-                          ? 'bg-amber-500 text-white border-amber-500 shadow-sm ring-1 ring-amber-400'
+                          ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
                           : 'bg-white text-slate-700 border-slate-300 hover:border-slate-400 hover:bg-slate-50'
                       }`}
                     >
@@ -1036,15 +1036,15 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                 Popular Vehicles
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {popularVehicles.map((v) => (
                   <button
                     key={v}
                     type="button"
                     onClick={() => setVehicleNo(v)}
-                    className={`text-[11px] font-mono font-bold px-2.5 py-1.5 rounded-xl border whitespace-nowrap transition-all active:scale-95 shadow-2xs ${
+                    className={`text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap transition-all active:scale-95 ${
                       vehicleNo === v
-                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm ring-1 ring-amber-400'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
                         : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                     }`}
                   >
