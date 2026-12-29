@@ -1290,16 +1290,16 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                           </button>
                         </div>
 
-                        {/* Calculated Box Weight: (Net Weight / Total Boxes) * Individual Box Count (Manually Editable) */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pl-2 pr-1 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]">
+                        {/* Box Weight: clean flat inline row */}
+                        <div className="flex items-center justify-between gap-2 pl-2 pr-1 py-1 text-[11px]">
                           <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
-                            <span className="font-bold text-slate-600">Box Weight:</span>
-                            {avgBoxWeight !== null && effectiveBoxes > 0 ? (
-                              <span className="font-mono text-[10px] text-slate-400 truncate">
-                                ({Number(netWeight).toLocaleString()} ÷ {totalBoxCount}) × {effectiveBoxes}
+                            <span className="font-semibold text-slate-500">Weight</span>
+                            {part.manualWeight ? (
+                              <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                                Manual
                               </span>
                             ) : (
-                              <span className="text-[10px] text-slate-400">Auto from net &amp; boxes</span>
+                              <span className="text-[10px] text-slate-400">Auto</span>
                             )}
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -1307,10 +1307,10 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                               <button
                                 type="button"
                                 onClick={() => handleResetPartWeight(li, pi)}
-                                className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 text-[10px] font-bold transition-colors"
-                                title="Reset to automatic formula calculation"
+                                className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 hover:bg-slate-200 text-[10px] font-semibold transition-colors"
+                                title="Reset to automatic calculation"
                               >
-                                Manual · Auto
+                                Reset
                               </button>
                             )}
                             <input
