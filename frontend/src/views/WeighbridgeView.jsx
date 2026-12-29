@@ -1290,17 +1290,16 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                           </button>
                         </div>
 
-                        {/* Calculated Box Weight: shown once per box group (pi === 0) */}
-                        {pi === 0 && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 pl-2 pr-1 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]">
+                        {/* Box Weight: clean flat inline row */}
+                        <div className="flex items-center justify-between gap-2 pl-2 pr-1 py-1 text-[11px]">
                           <div className="flex items-center gap-1.5 text-slate-500 min-w-0">
-                            <span className="font-bold text-slate-600">Box Weight:</span>
-                            {avgBoxWeight !== null && effectiveBoxes > 0 ? (
-                              <span className="font-mono text-[10px] text-slate-400 truncate">
-                                ({Number(netWeight).toLocaleString()} ÷ {totalBoxCount}) × {effectiveBoxes}
+                            <span className="font-semibold text-slate-500">Weight</span>
+                            {part.manualWeight ? (
+                              <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                                Manual
                               </span>
                             ) : (
-                              <span className="text-[10px] text-slate-400">Auto from net &amp; boxes</span>
+                              <span className="text-[10px] text-slate-400">Auto</span>
                             )}
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -1308,10 +1307,10 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                               <button
                                 type="button"
                                 onClick={() => handleResetPartWeight(li, pi)}
-                                className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 text-[10px] font-bold transition-colors"
-                                title="Reset to automatic formula calculation"
+                                className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600 hover:bg-slate-200 text-[10px] font-semibold transition-colors"
+                                title="Reset to automatic calculation"
                               >
-                                Manual · Auto
+                                Reset
                               </button>
                             )}
                             <input
@@ -1332,10 +1331,26 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                             <span className="text-[10px] font-semibold text-slate-500">kg</span>
                           </div>
                         </div>
-                        )}
                       </div>
                     );
                   })}
+
+                  {line.parts.length > 1 && (
+                    <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px]">
+                      <span className="font-bold text-amber-900">Final Box Weight ({lineBoxCount} {lineBoxCount === 1 ? 'box' : 'boxes'})</span>
+                      <span className="font-mono font-black text-amber-950">
+                        {Math.round(
+                          line.parts.reduce((sum, p) => {
+                            const w = p.manualWeight
+                              ? parseFloat(p.weightKg) || 0
+                              : computeAutoPartWeight(line.boxes, p.pct, line.parts.length) || 0;
+                            return sum + w;
+                          }, 0) * 100
+                        ) / 100}{' '}
+                        kg
+                      </span>
+                    </div>
+                  )}
 
                   <div className="flex flex-wrap items-center justify-between gap-1 pt-1 text-[11px]">
                     {isOver ? (
