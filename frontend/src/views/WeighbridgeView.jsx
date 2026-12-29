@@ -1210,13 +1210,23 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
               return (
                 <div key={li} className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   {line.parts.map((part, pi) => {
-                    const autoWeight = computeAutoPartWeight(line.boxes, part.pct, line.parts.length);
+                    const autoWeight =
+                      pi === 0 && line.parts.length > 1
+                        ? computeAutoPartWeight(line.boxes, 100, 1)
+                        : computeAutoPartWeight(line.boxes, part.pct, line.parts.length);
                     const displayedWeight = part.manualWeight
                       ? part.weightKg
                       : autoWeight !== null
                       ? String(autoWeight)
                       : '';
-                    const pctVal = part.pct !== '' ? parseFloat(part.pct) || 0 : line.parts.length === 1 ? 100 : 0;
+                    const pctVal =
+                      pi === 0 && line.parts.length > 1
+                        ? 100
+                        : part.pct !== ''
+                        ? parseFloat(part.pct) || 0
+                        : line.parts.length === 1
+                        ? 100
+                        : 0;
                     const effectiveBoxes = lineBoxCount > 0 ? Math.round(lineBoxCount * (pctVal / 100) * 100) / 100 : 0;
 
                     return (
