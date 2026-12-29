@@ -1057,12 +1057,12 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
         </div>
 
         {/* 2. Weights & Net Weight Section (above Fish & Remarks) */}
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {/* Gross, Tare, Ice/Water Cards with Direct Keyboard Entry */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
             {/* Loaded */}
-            <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
+            <div className="light-card p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1 truncate">
                 Loaded (kg) *
               </label>
               <input
@@ -1074,14 +1074,14 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 placeholder="0"
                 value={grossLoaded}
                 onChange={(e) => setGrossLoaded(e.target.value)}
-                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
+                className="w-full text-base sm:text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 focus:outline-none focus:border-amber-500"
               />
             </div>
 
             {/* Empty */}
-            <div className="light-card p-3.5 rounded-2xl border border-blue-200 bg-blue-50/40 focus-within:ring-2 focus-within:ring-blue-400">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block mb-1">
-                Empty Tare (kg) *
+            <div className="light-card p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-blue-200 bg-blue-50/40 focus-within:ring-2 focus-within:ring-blue-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-blue-900 block mb-1 truncate">
+                Tare (kg) *
               </label>
               <input
                 type="number"
@@ -1092,14 +1092,14 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 placeholder="0"
                 value={emptyTare}
                 onChange={(e) => setEmptyTare(e.target.value)}
-                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
+                className="w-full text-base sm:text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 focus:outline-none focus:border-blue-500"
               />
             </div>
 
-            {/* Ice / Water (Identical style to Loaded box) */}
-            <div className="light-card p-3.5 rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1">
-                Ice / Water Deduction (kg)
+            {/* Ice / Water */}
+            <div className="light-card p-2 sm:p-3.5 rounded-xl sm:rounded-2xl border border-amber-200 bg-amber-50/40 focus-within:ring-2 focus-within:ring-amber-400">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block mb-1 truncate">
+                Ice (kg)
               </label>
               <input
                 type="number"
@@ -1107,17 +1107,17 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 min="0"
                 step="any"
                 maxLength={10}
-                placeholder=""
+                placeholder="0"
                 value={iceWater}
                 onChange={(e) => setIceWater(e.target.value)}
-                className="w-full text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-amber-500"
+                className="w-full text-base sm:text-xl font-mono font-black text-slate-900 bg-white border border-slate-300 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 focus:outline-none focus:border-amber-500"
               />
             </div>
           </div>
 
           {/* Calculated Net Weight Card */}
           <div
-            className={`p-4 rounded-2xl border transition-all ${
+            className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition-all ${
               weightsValid
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                 : (emptyVal >= loadedVal && loadedVal > 0) || (loadedVal > 0 && emptyVal > 0 && netWeight < 0)
