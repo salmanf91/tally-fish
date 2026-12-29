@@ -1509,13 +1509,13 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                   Popular Species
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {popularFish.map((chip) => (
                     <button
                       key={chip}
                       type="button"
                       onClick={() => handleAddFish(chip)}
-                      className="touch-key text-xs font-bold px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 active:scale-95 shadow-2xs transition-all"
+                      className="touch-key text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 active:scale-95 whitespace-nowrap transition-all"
                     >
                       + {chip}
                     </button>
@@ -1523,7 +1523,7 @@ export default function WeighbridgeView({ onEntryCreated, editEntry = null, onCa
                   <button
                     type="button"
                     onClick={() => setShowOtherInput(!showOtherInput)}
-                    className="touch-key text-xs font-semibold px-3 py-1.5 rounded-xl border border-dashed border-slate-300 text-slate-600 hover:border-amber-400 hover:text-amber-800 active:scale-95 transition-all"
+                    className="touch-key text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-dashed border-slate-300 text-slate-600 hover:border-amber-400 hover:text-amber-800 active:scale-95 whitespace-nowrap transition-all"
                   >
                     Other…
                   </button>
