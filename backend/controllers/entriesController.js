@@ -754,7 +754,11 @@ async function updateEntry(req, res, next) {
         netKg,
         c_value,
         remarks,
-        status,
+        (currentEntry.status === 'RATE_FIXED' || currentEntry.status === 'LOCKED')
+          ? null
+          : status
+          ? status.toUpperCase()
+          : null,
         actorId,
         id,
       ]);
@@ -767,6 +771,28 @@ async function updateEntry(req, res, next) {
         const boxValidation = validateBoxMixPercentages(boxes);
         if (!boxValidation.valid) {
           throw new Error(boxValidation.error);
+        }
+
+        const existingRatesRes = await client.query(
+          `SELECT COALESCE(er.fish_type_id, eb.fish_type_id) AS fish_type_id,
+                  ft.name AS fish_name,
+                  er.rate_per_kg,
+                  er.rated_by
+           FROM entry_rates er
+           LEFT JOIN entry_boxes eb ON eb.id = er.box_id
+           LEFT JOIN fish_types ft ON ft.id = COALESCE(er.fish_type_id, eb.fish_type_id)
+           WHERE er.entry_id = $1`,
+          [id]
+        );
+        const rateByFishId = new Map();
+        const rateByFishName = new Map();
+        for (const r of existingRatesRes.rows) {
+          if (r.fish_type_id && !rateByFishId.has(r.fish_type_id)) {
+            rateByFishId.set(r.fish_type_id, r);
+          }
+          if (r.fish_name && !rateByFishName.has(r.fish_name.trim().toUpperCase())) {
+            rateByFishName.set(r.fish_name.trim().toUpperCase(), r);
+          }
         }
 
         await client.query('DELETE FROM entry_boxes WHERE entry_id = $1', [id]);
@@ -797,22 +823,44 @@ async function updateEntry(req, res, next) {
             }
           }
 
-          savedBoxes.push(
-            await insertEntryBox(
-              client,
-              id,
-              {
-                fish_type_id: fId,
-                fish_name: fName,
-                box_count: parseInt(box.box_count, 10),
-                mix_percentage: parseFloat(box.mix_percentage) || 100.0,
-                fish_count: box.fish_count,
-                box_group_id: box.box_group_id,
-                weight_kg: box.weight_kg,
-              },
-              includeWeightKg
-            )
+          const insertedBox = await insertEntryBox(
+            client,
+            id,
+            {
+              fish_type_id: fId,
+              fish_name: fName,
+              box_count: parseInt(box.box_count, 10),
+              mix_percentage: parseFloat(box.mix_percentage) || 100.0,
+              fish_count: box.fish_count,
+              box_group_id: box.box_group_id,
+              weight_kg: box.weight_kg,
+            },
+            includeWeightKg
           );
+          savedBoxes.push({ ...insertedBox, fish_name: fName });
+        }
+
+        // Preserve existing fixed rates for matching fish types/names after box re-insertion
+        if (rateByFishId.size > 0 || rateByFishName.size > 0) {
+          for (const sb of savedBoxes) {
+            const prevRate =
+              (sb.fish_type_id ? rateByFishId.get(sb.fish_type_id) : null) ||
+              (sb.fish_name ? rateByFishName.get(sb.fish_name.trim().toUpperCase()) : null);
+            if (prevRate) {
+              await client.query(
+                `INSERT INTO entry_rates (id, entry_id, box_id, fish_type_id, fish_name, rate_per_kg, rated_by)
+                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)`,
+                [
+                  id,
+                  sb.id,
+                  sb.fish_type_id || prevRate.fish_type_id,
+                  sb.fish_name || prevRate.fish_name,
+                  prevRate.rate_per_kg,
+                  prevRate.rated_by,
+                ]
+              );
+            }
+          }
         }
       } else {
         const boxRes = await client.query('SELECT * FROM entry_boxes WHERE entry_id = $1', [id]);
