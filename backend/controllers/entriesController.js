@@ -848,9 +848,16 @@ async function updateEntry(req, res, next) {
               (sb.fish_name ? rateByFishName.get(sb.fish_name.trim().toUpperCase()) : null);
             if (prevRate) {
               await client.query(
-                `INSERT INTO entry_rates (id, entry_id, box_id, fish_type_id, rate_per_kg, rated_by)
-                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)`,
-                [id, sb.id, sb.fish_type_id || prevRate.fish_type_id, prevRate.rate_per_kg, prevRate.rated_by]
+                `INSERT INTO entry_rates (id, entry_id, box_id, fish_type_id, fish_name, rate_per_kg, rated_by)
+                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)`,
+                [
+                  id,
+                  sb.id,
+                  sb.fish_type_id || prevRate.fish_type_id,
+                  sb.fish_name || prevRate.fish_name,
+                  prevRate.rate_per_kg,
+                  prevRate.rated_by,
+                ]
               );
             }
           }
