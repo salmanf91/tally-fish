@@ -754,7 +754,11 @@ async function updateEntry(req, res, next) {
         netKg,
         c_value,
         remarks,
-        status,
+        (currentEntry.status === 'RATE_FIXED' || currentEntry.status === 'LOCKED')
+          ? null
+          : status
+          ? status.toUpperCase()
+          : null,
         actorId,
         id,
       ]);
