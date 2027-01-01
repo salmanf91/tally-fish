@@ -769,6 +769,17 @@ async function updateEntry(req, res, next) {
           throw new Error(boxValidation.error);
         }
 
+        const existingRatesRes = await client.query(
+          'SELECT fish_type_id, rate_per_kg, total_amount, rated_by FROM entry_rates WHERE entry_id = $1',
+          [id]
+        );
+        const rateByFishId = new Map();
+        for (const r of existingRatesRes.rows) {
+          if (r.fish_type_id && !rateByFishId.has(r.fish_type_id)) {
+            rateByFishId.set(r.fish_type_id, r);
+          }
+        }
+
         await client.query('DELETE FROM entry_boxes WHERE entry_id = $1', [id]);
 
         for (const box of boxes) {
@@ -813,6 +824,20 @@ async function updateEntry(req, res, next) {
               includeWeightKg
             )
           );
+        }
+
+        // Preserve existing fixed rates for matching fish types after box re-insertion
+        if (rateByFishId.size > 0) {
+          for (const sb of savedBoxes) {
+            const prevRate = sb.fish_type_id ? rateByFishId.get(sb.fish_type_id) : null;
+            if (prevRate) {
+              await client.query(
+                `INSERT INTO entry_rates (id, entry_id, box_id, fish_type_id, rate_per_kg, total_amount, rated_by)
+                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)`,
+                [id, sb.id, sb.fish_type_id, prevRate.rate_per_kg, prevRate.total_amount, prevRate.rated_by]
+              );
+            }
+          }
         }
       } else {
         const boxRes = await client.query('SELECT * FROM entry_boxes WHERE entry_id = $1', [id]);
