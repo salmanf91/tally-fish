@@ -774,9 +774,13 @@ async function updateEntry(req, res, next) {
         }
 
         const existingRatesRes = await client.query(
-          `SELECT er.fish_type_id, ft.name AS fish_name, er.rate_per_kg, er.rated_by
+          `SELECT COALESCE(er.fish_type_id, eb.fish_type_id) AS fish_type_id,
+                  ft.name AS fish_name,
+                  er.rate_per_kg,
+                  er.rated_by
            FROM entry_rates er
-           LEFT JOIN fish_types ft ON ft.id = er.fish_type_id
+           LEFT JOIN entry_boxes eb ON eb.id = er.box_id
+           LEFT JOIN fish_types ft ON ft.id = COALESCE(er.fish_type_id, eb.fish_type_id)
            WHERE er.entry_id = $1`,
           [id]
         );
