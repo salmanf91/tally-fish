@@ -770,7 +770,7 @@ async function updateEntry(req, res, next) {
         }
 
         const existingRatesRes = await client.query(
-          'SELECT fish_type_id, rate_per_kg, total_amount, rated_by FROM entry_rates WHERE entry_id = $1',
+          'SELECT fish_type_id, rate_per_kg, rated_by FROM entry_rates WHERE entry_id = $1',
           [id]
         );
         const rateByFishId = new Map();
@@ -832,9 +832,9 @@ async function updateEntry(req, res, next) {
             const prevRate = sb.fish_type_id ? rateByFishId.get(sb.fish_type_id) : null;
             if (prevRate) {
               await client.query(
-                `INSERT INTO entry_rates (id, entry_id, box_id, fish_type_id, rate_per_kg, total_amount, rated_by)
-                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)`,
-                [id, sb.id, sb.fish_type_id, prevRate.rate_per_kg, prevRate.total_amount, prevRate.rated_by]
+                `INSERT INTO entry_rates (id, entry_id, box_id, fish_type_id, rate_per_kg, rated_by)
+                 VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)`,
+                [id, sb.id, sb.fish_type_id, prevRate.rate_per_kg, prevRate.rated_by]
               );
             }
           }
