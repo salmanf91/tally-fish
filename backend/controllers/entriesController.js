@@ -819,22 +819,21 @@ async function updateEntry(req, res, next) {
             }
           }
 
-          savedBoxes.push(
-            await insertEntryBox(
-              client,
-              id,
-              {
-                fish_type_id: fId,
-                fish_name: fName,
-                box_count: parseInt(box.box_count, 10),
-                mix_percentage: parseFloat(box.mix_percentage) || 100.0,
-                fish_count: box.fish_count,
-                box_group_id: box.box_group_id,
-                weight_kg: box.weight_kg,
-              },
-              includeWeightKg
-            )
+          const insertedBox = await insertEntryBox(
+            client,
+            id,
+            {
+              fish_type_id: fId,
+              fish_name: fName,
+              box_count: parseInt(box.box_count, 10),
+              mix_percentage: parseFloat(box.mix_percentage) || 100.0,
+              fish_count: box.fish_count,
+              box_group_id: box.box_group_id,
+              weight_kg: box.weight_kg,
+            },
+            includeWeightKg
           );
+          savedBoxes.push({ ...insertedBox, fish_name: fName });
         }
 
         // Preserve existing fixed rates for matching fish types/names after box re-insertion
