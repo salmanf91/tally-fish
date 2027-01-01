@@ -774,13 +774,20 @@ async function updateEntry(req, res, next) {
         }
 
         const existingRatesRes = await client.query(
-          'SELECT fish_type_id, rate_per_kg, rated_by FROM entry_rates WHERE entry_id = $1',
+          `SELECT er.fish_type_id, ft.name AS fish_name, er.rate_per_kg, er.rated_by
+           FROM entry_rates er
+           LEFT JOIN fish_types ft ON ft.id = er.fish_type_id
+           WHERE er.entry_id = $1`,
           [id]
         );
         const rateByFishId = new Map();
+        const rateByFishName = new Map();
         for (const r of existingRatesRes.rows) {
           if (r.fish_type_id && !rateByFishId.has(r.fish_type_id)) {
             rateByFishId.set(r.fish_type_id, r);
+          }
+          if (r.fish_name && !rateByFishName.has(r.fish_name.trim().toUpperCase())) {
+            rateByFishName.set(r.fish_name.trim().toUpperCase(), r);
           }
         }
 
@@ -830,15 +837,17 @@ async function updateEntry(req, res, next) {
           );
         }
 
-        // Preserve existing fixed rates for matching fish types after box re-insertion
-        if (rateByFishId.size > 0) {
+        // Preserve existing fixed rates for matching fish types/names after box re-insertion
+        if (rateByFishId.size > 0 || rateByFishName.size > 0) {
           for (const sb of savedBoxes) {
-            const prevRate = sb.fish_type_id ? rateByFishId.get(sb.fish_type_id) : null;
+            const prevRate =
+              (sb.fish_type_id ? rateByFishId.get(sb.fish_type_id) : null) ||
+              (sb.fish_name ? rateByFishName.get(sb.fish_name.trim().toUpperCase()) : null);
             if (prevRate) {
               await client.query(
                 `INSERT INTO entry_rates (id, entry_id, box_id, fish_type_id, rate_per_kg, rated_by)
                  VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)`,
-                [id, sb.id, sb.fish_type_id, prevRate.rate_per_kg, prevRate.rated_by]
+                [id, sb.id, sb.fish_type_id || prevRate.fish_type_id, prevRate.rate_per_kg, prevRate.rated_by]
               );
             }
           }
